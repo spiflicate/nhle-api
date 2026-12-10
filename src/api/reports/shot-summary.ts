@@ -2,12 +2,16 @@
  * The HTML shot summary report (SS): goals and shots on goal by team and by
  * player, per period and by strength.
  *
- * Read from 2010-11 on, where it was checked against the JSON play-by-play
- * and boxscore. Earlier seasons give a ParseError. Sweater numbers are joined
+ * Read from 2007-08 on; checked against the JSON play-by-play and boxscore
+ * from 2010-11 on (earlier JSON lacks situation codes). Markup the parser
+ * doesn't recognise gives a ParseError. Sweater numbers are joined
  * to NHL player IDs with the game's JSON roster, as `reports.shifts` does; an
  * unmapped or ambiguous number is a ParseError, never a guess. Every sum the
- * report implies (periods, strengths, situations, players) is checked, so a
- * report that doesn't add up is a ParseError, not partial data.
+ * report implies (periods, strengths, situations, players) is checked; a
+ * sum that doesn't add up is listed in `warnings`, with the figures as
+ * printed. The one exception: the strength cells of a player's TOT row are
+ * sometimes wrong in published reports, so a player's strength totals are
+ * summed from the period rows and those cells are ignored.
  */
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
@@ -20,9 +24,7 @@ import {
 } from './html.ts';
 import type { ReportStrength } from './play-by-play.ts';
 import type { ShiftRoster } from './shifts.ts';
-
-/** The first season the parser supports: 2010-11 (game ids from 2010). */
-const FIRST_SEASON = 2010;
+import { collectWarnings, inconsistent } from './warnings.ts';
 
 /** Goals and shots on goal, from a printed `goals-shots` cell. A goal is also a shot. */
 export interface ShotCount {
@@ -96,6 +98,13 @@ export interface ShotSummaryReport {
    source: 'html';
    awayTeam: ShotSummaryTeam;
    homeTeam: ShotSummaryTeam;
+   /**
+    * Figures the report prints that contradict each other (a total that
+    * isn't the sum of its rows, a percentage that doesn't match its
+    * counts), one message each. The data is as printed; empty when the
+    * report is consistent.
+    */
+   warnings: string[];
 }
 
 const SITUATIONS: readonly ShotSituation[] = [
@@ -202,7 +211,7 @@ function periodNumbers(labels: string[], where: string): number[] {
 
 function expectEqual(a: ShotCount, b: ShotCount, what: string): void {
    if (!same(a, b))
-      throw new ParseError(
+      inconsistent(
          `${what} don't add up: ${a.goals}-${a.shots} vs ${b.goals}-${b.shots}`,
       );
 }
@@ -499,11 +508,11 @@ function readSummary(
    };
 }
 
-export function parseShotSummary(
+function readShotSummary(
    gameId: number,
    html: string,
    roster: ShiftRoster,
-): APIResult<ShotSummaryReport> {
+): APIResult<Omit<ShotSummaryReport, 'warnings'>> {
    try {
       if (
          roster.id !== gameId ||
@@ -514,10 +523,6 @@ export function parseShotSummary(
       ) {
          throw new ParseError('Invalid game-specific roster');
       }
-      if (Math.trunc(gameId / 1e6) < FIRST_SEASON)
-         throw new ParseError(
-            `Shot summary reports are supported from the ${FIRST_SEASON}-${String(FIRST_SEASON + 1).slice(2)} season`,
-         );
       const root = readReport(html, 'shot summary');
       const { away, home } = readSummary(
          root,
@@ -538,4 +543,17 @@ export function parseShotSummary(
          }),
       };
    }
+}
+
+export function parseShotSummary(
+   gameId: number,
+   html: string,
+   roster: ShiftRoster,
+): APIResult<ShotSummaryReport> {
+   const { value, warnings } = collectWarnings(() =>
+      readShotSummary(gameId, html, roster),
+   );
+   return value.success
+      ? { success: true, data: { ...value.data, warnings } }
+      : value;
 }

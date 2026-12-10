@@ -10,13 +10,14 @@
  * The report prints a blank for a zero. Every count below is a number, with
  * blanks read as 0. Each team's printed totals must equal the sum of its
  * rows (and the shot and faceoff summaries must agree with them); a total
- * that doesn't add up is a ParseError.
+ * that doesn't add up is listed in `warnings`, with the figures as printed.
  */
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { PositionCode } from '#/types/index.ts';
 import { cells, descendants, nodeText, readReport } from './html.ts';
 import type { ShiftRoster } from './shifts.ts';
+import { collectWarnings, inconsistent } from './warnings.ts';
 
 /** Counting stats shared by a player row and a team's totals row. */
 export interface EventSummaryStats {
@@ -114,6 +115,13 @@ export interface EventSummaryReport {
    source: 'html';
    awayTeam: EventSummaryTeam;
    homeTeam: EventSummaryTeam;
+   /**
+    * Figures the report prints that contradict each other (a total that
+    * isn't the sum of its rows, a percentage that doesn't match its
+    * counts), one message each. The data is as printed; empty when the
+    * report is consistent.
+    */
+   warnings: string[];
 }
 
 const POSITIONS: readonly string[] = ['C', 'L', 'R', 'D', 'G'];
@@ -218,12 +226,13 @@ function stats(
    const goals = count(at(0), `goals for ${what}`);
    const assists = count(at(1), `assists for ${what}`);
    const points = count(at(2), `points for ${what}`);
-   if (goals + assists !== points) fail(`Points don't add up for ${what}`);
+   if (goals + assists !== points)
+      inconsistent(`Points don't add up for ${what}`);
    const faceoffsWon = count(at(12 + 7), `faceoffs won for ${what}`);
    const faceoffsLost = count(at(12 + 8), `faceoffs lost for ${what}`);
    const faceoffPct = percent(at(12 + 9), `faceoff % for ${what}`);
    if (faceoffPct !== pct(faceoffsWon, faceoffsLost))
-      fail(`Faceoff % doesn't match faceoffs for ${what}`);
+      inconsistent(`Faceoff % doesn't match faceoffs for ${what}`);
    return {
       goals,
       assists,
@@ -266,7 +275,7 @@ function toi(
             seconds(result.shorthanded) +
             seconds(result.evenStrength)
    )
-      fail(`Time on ice doesn't add up for ${what}`);
+      inconsistent(`Time on ice doesn't add up for ${what}`);
    return result;
 }
 
@@ -349,7 +358,9 @@ function section(
                     ? (teamPenalty?.penaltyMinutes ?? 0)
                     : 0);
             if (sum !== totals[key])
-               fail(`${name} ${key} don't add up to the team totals`);
+               inconsistent(
+                  `${name} ${key} don't add up to the team totals`,
+               );
          }
          return { name, players, teamPenalty, totals };
       }
@@ -485,23 +496,25 @@ function summaries(table: readonly (readonly string[])[]): {
          s.ev.goals + s.pp.goals + s.sh.goals !== s.total.goals ||
          s.ev.shots + s.pp.shots + s.sh.shots !== s.total.shots
       )
-         fail("Strength totals don't add up in the shots summary");
+         inconsistent("Strength totals don't add up in the shots summary");
    }
    for (const s of result.faceoffs) {
       if (
          s.ev.won + s.pp.won + s.sh.won !== s.total.won ||
          s.ev.total + s.pp.total + s.sh.total !== s.total.total
       )
-         fail("Strength totals don't add up in the faceoff summary");
+         inconsistent(
+            "Strength totals don't add up in the faceoff summary",
+         );
    }
    return result;
 }
 
-export function parseEventSummary(
+function readEventSummary(
    gameId: number,
    html: string,
    roster: ShiftRoster,
-): APIResult<EventSummaryReport> {
+): APIResult<Omit<EventSummaryReport, 'warnings'>> {
    try {
       if (
          roster.id !== gameId ||
@@ -571,7 +584,7 @@ export function parseEventSummary(
             team.totals.faceoffsWon + team.totals.faceoffsLost !==
                faceoffSummary.total.total
          )
-            fail(
+            inconsistent(
                `${team.name} totals don't match the shot/faceoff summary`,
             );
          return {
@@ -602,4 +615,17 @@ export function parseEventSummary(
          }),
       };
    }
+}
+
+export function parseEventSummary(
+   gameId: number,
+   html: string,
+   roster: ShiftRoster,
+): APIResult<EventSummaryReport> {
+   const { value, warnings } = collectWarnings(() =>
+      readEventSummary(gameId, html, roster),
+   );
+   return value.success
+      ? { success: true, data: { ...value.data, warnings } }
+      : value;
 }

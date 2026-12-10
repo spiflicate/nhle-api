@@ -684,9 +684,14 @@ const htmlReports: DriftCheck[] = [
    },
    { name: 'reports.playByPlay', run: () => reports.playByPlay(GAME) },
    {
-      // The oldest markup the parser supports, with overtime and a shootout
+      // Overtime and a shootout
       name: 'reports.playByPlay (2010-11)',
       run: () => reports.playByPlay(2010020120),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.playByPlay (2007-08)',
+      run: () => reports.playByPlay(2007020120),
    },
    {
       name: 'reports.playByPlay (raw)',
@@ -710,6 +715,11 @@ const htmlReports: DriftCheck[] = [
       // The oldest season the parser supports, with overtime
       name: 'reports.faceoffSummary (2010-11)',
       run: () => reports.faceoffSummary(2010020120),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.faceoffSummary (2007-08)',
+      run: () => reports.faceoffSummary(2007020120),
    },
    {
       name: 'reports.faceoffSummary (raw)',
@@ -754,6 +764,11 @@ const htmlReports: DriftCheck[] = [
       // The oldest season the parser supports, with overtime and a shootout
       name: 'reports.shotSummary (2010-11)',
       run: () => reports.shotSummary(2010020120),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.shotSummary (2007-08)',
+      run: () => reports.shotSummary(2007020100),
    },
    {
       name: 'reports.shotSummary (raw)',

@@ -43,6 +43,11 @@ const MODERN_GAME = 2026020494;
 const MODERN_ROSTER: ShiftRoster = JSON.parse(
    fixture('roster-2026020494.json'),
 );
+/** SS report of 2007020100, saved 2026-12-10, whole: the oldest markup checked. */
+const OLDEST = fixture('SS020100-2007.HTM');
+const OLDEST_ROSTER: ShiftRoster = JSON.parse(
+   fixture('roster-2007020100.json'),
+);
 const LEGACY = fixture('SS020120-2010.HTM');
 const LEGACY_ROSTER: ShiftRoster = JSON.parse(
    fixture('roster-2010020120.json'),
@@ -72,6 +77,17 @@ function parseError(
    if (result.success) return '';
    expect(result.error).toBeInstanceOf(ParseError);
    return result.error.message;
+}
+
+/** Parse a report whose figures contradict each other: data with warnings. */
+function warnings(
+   html = MODERN,
+   roster = MODERN_ROSTER,
+   gameId = roster.id,
+): string {
+   const list = parsed(html, roster, gameId).warnings;
+   expect(list.length).toBeGreaterThan(0);
+   return list.join('\n');
 }
 
 /** Replace the `occurrence`th `from`, which must exist. */
@@ -279,9 +295,11 @@ describe('HTML shot summary parsing', () => {
       expect(player(parsed(html), 8480803).total.SH).toEqual(count(0, 0));
    });
 
-   it('fails on a season before 2010-11', () => {
-      const roster = { ...MODERN_ROSTER, id: 2009020494 };
-      expect(parseError(MODERN, roster)).toContain('supported from');
+   it('reads the 2007-08 markup', () => {
+      const report = parsed(OLDEST, OLDEST_ROSTER);
+      expect(report.gameId).toBe(2007020100);
+      expect(report.warnings).toEqual([]);
+      expect(report.awayTeam.players.length).toBeGreaterThan(0);
    });
 
    it('fails on a truncated report', () => {
@@ -311,19 +329,19 @@ describe('HTML shot summary parsing', () => {
       );
    });
 
-   it('fails when team strengths do not add up to the total', () => {
-      expect(parseError(swap(MODERN, '>2-10<', '>2-11<'))).toContain(
+   it('warns when team strengths do not add up to the total', () => {
+      expect(warnings(swap(MODERN, '>2-10<', '>2-11<'))).toContain(
          "don't add up",
       );
    });
 
-   it('fails when team periods do not add up to the total row', () => {
-      expect(parseError(swap(MODERN, '>5-32<', '>5-33<'))).toContain(
+   it('warns when team periods do not add up to the total row', () => {
+      expect(warnings(swap(MODERN, '>5-32<', '>5-33<'))).toContain(
          "don't add up",
       );
    });
 
-   it('fails when situations do not add up to the strengths', () => {
+   it('warns when situations do not add up to the strengths', () => {
       // The first 5v5 cell of the first team.
       const html = swap(
          MODERN,
@@ -331,25 +349,25 @@ describe('HTML shot summary parsing', () => {
          '>0-6<',
          2, // the 1st is the EV column of the first table
       );
-      expect(parseError(html)).toMatch(/Situations and EV|don't add up/);
+      expect(warnings(html)).toMatch(/Situations and EV|don't add up/);
    });
 
-   it('fails when a player period does not add up to its total', () => {
+   it('warns when a player period does not add up to its total', () => {
       const html = within(MODERN, '>BOUCHARD<', '>CONNOR<', (part) =>
          part.replaceAll('>0-2<', '>0-3<'),
       );
-      expect(parseError(html)).toContain('player 2 EVAN BOUCHARD');
+      expect(warnings(html)).toContain('player 2 EVAN BOUCHARD');
    });
 
-   it('fails when a player strengths do not add up to the period', () => {
+   it('warns when a player strengths do not add up to the period', () => {
       // First period row: drop its TOT cell (the 2nd 0-2 of the block)
       const html = within(MODERN, '>BOUCHARD<', '>CONNOR<', (part) =>
          swap(part, '>0-2<', '>&nbsp;<', 2),
       );
-      expect(parseError(html)).toContain('Strengths in player 2 EVAN');
+      expect(warnings(html)).toContain('Strengths in player 2 EVAN');
    });
 
-   it('fails when players do not add up to their team', () => {
+   it('warns when players do not add up to their team', () => {
       // Bouchard's first period EV 0-2 becomes 0-3 everywhere it is
       // counted, so the player alone is consistent.
       const html = within(MODERN, '>BOUCHARD<', '>CONNOR<', (part) =>
@@ -358,7 +376,7 @@ describe('HTML shot summary parsing', () => {
             (_, n: string) => `>0-${Number(n) + 1}<`,
          ),
       );
-      expect(parseError(html)).toContain(
+      expect(warnings(html)).toContain(
          "players of EDMONTON OILERS, period 1 (EV) don't add up",
       );
    });
@@ -526,5 +544,30 @@ describe('reports.shotSummary fetching', () => {
       const result: APIResult<ShotSummaryReport | string> =
          await shotSummary(MODERN_GAME, options);
       expect(result.success).toBeTrue();
+   });
+});
+
+describe('HTML shot summary warnings', () => {
+   it('has none for a consistent report', () => {
+      expect(parsed().warnings).toEqual([]);
+   });
+
+   it('returns a published report that contradicts itself, with warnings', () => {
+      // SS report of 2020020004, VAN @ EDM, saved 2026-12-10, whole. The
+      // period-2 row of #6 LARSSON and the period-3 row of #97 MCDAVID each
+      // print a shot their strength cells don't, so the team's players come
+      // to one shot fewer than its EV row in both periods.
+      const html = fixture('SS020004-2020.HTM');
+      const roster: ShiftRoster = JSON.parse(
+         fixture('roster-2020020004.json'),
+      );
+      const report = parsed(html, roster);
+      expect(report.warnings).toEqual([
+         "Strengths in player 6 ADAM LARSSON, period 2 don't add up: 0-1 vs 0-0",
+         "Strengths in player 97 CONNOR MCDAVID, period 3 don't add up: 0-1 vs 0-0",
+         "players of EDMONTON OILERS, period 2 (EV) don't add up: 1-12 vs 1-11",
+         "players of EDMONTON OILERS, period 3 (EV) don't add up: 2-9 vs 2-8",
+      ]);
+      expect(report.homeTeam.players.length).toBeGreaterThan(0);
    });
 });

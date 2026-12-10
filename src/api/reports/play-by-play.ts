@@ -2,7 +2,7 @@
  * The HTML play-by-play report (PL): every event with the players on the
  * ice for both teams, which the JSON play-by-play doesn't carry.
  *
- * Read from 2010-11 on. Earlier reports use other markup (2005-06 has no
+ * Read from 2007-08 on. Earlier reports use other markup (2006-07 has no
  * event table this parser recognises) and give a ParseError. Sweater
  * numbers are joined to NHL player IDs with the game's JSON roster, as
  * `reports.shifts` does; an unmapped or ambiguous number is a ParseError,

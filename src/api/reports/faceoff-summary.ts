@@ -2,14 +2,16 @@
  * The HTML faceoff summary report (FS): faceoffs won and lost by team and by
  * player, split by period, strength and zone.
  *
- * Read from 2010-11 on (the markup is identical through 2026-27). Earlier
- * reports use other markup and give a ParseError. Sweater numbers are joined
+ * Read from 2007-08 on (the markup is identical through 2026-27). Before
+ * 2010-11 the JSON play-by-play has no faceoffs to cross-check against.
+ * Markup the parser doesn't recognise gives a ParseError. Sweater numbers are joined
  * to NHL player IDs with the game's JSON roster, as `reports.shifts` does; an
  * unmapped or ambiguous number is a ParseError, never a guess.
  *
  * Every figure is checked against the others in the report (won + lost =
  * total, printed percentages, columns and rows adding up, the two teams'
- * results mirroring each other); any mismatch is a ParseError.
+ * results mirroring each other); a mismatch is listed in `warnings`, with
+ * the figures as printed.
  */
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
@@ -23,6 +25,7 @@ import {
    rows,
 } from './html.ts';
 import type { ShiftRoster } from './shifts.ts';
+import { collectWarnings, consistent } from './warnings.ts';
 
 /** Faceoffs won, lost and taken. `lost` is derived: `total - won`. A blank cell in the report is all zeros. */
 export interface FaceoffRecord {
@@ -64,7 +67,7 @@ export interface FaceoffPeriodRow extends FaceoffByState {
 }
 
 /** One player's faceoffs. The report has no per-period breakdown for players. */
-export interface FaceoffPlayer {
+export interface FaceoffSummaryPlayer {
    /** From the game's JSON roster; the report prints only the sweater number. */
    playerId: number;
    sweaterNumber: number;
@@ -78,7 +81,7 @@ export interface FaceoffPlayer {
    totals: FaceoffZones;
 }
 
-export interface FaceoffTeam {
+export interface FaceoffSummaryTeam {
    id: number;
    /** As printed, e.g. `EDMONTON OILERS`. */
    name: string;
@@ -91,20 +94,25 @@ export interface FaceoffTeam {
    /** The `TOT` row of the zone table: the team's game total. */
    totals: FaceoffZones;
    /** Players who took a faceoff, in report order. */
-   players: FaceoffPlayer[];
+   players: FaceoffSummaryPlayer[];
 }
 
 export interface FaceoffSummaryReport {
    gameId: number;
    source: 'html';
-   awayTeam: FaceoffTeam;
-   homeTeam: FaceoffTeam;
+   awayTeam: FaceoffSummaryTeam;
+   homeTeam: FaceoffSummaryTeam;
+   /**
+    * Figures the report prints that contradict each other (a total that
+    * isn't the sum of its rows, a percentage that doesn't match its
+    * counts), one message each. The data is as printed; empty when the
+    * report is consistent.
+    */
+   warnings: string[];
 }
 
 type Row = readonly string[];
 
-/** First game of 2010-11; earlier seasons can't be cross-checked against the JSON feeds. */
-const FIRST_SUPPORTED_GAME = 2010020001;
 const POSITIONS: readonly string[] = ['C', 'L', 'R', 'D', 'G'];
 const ZONE_ROW: Row = ['Strength', 'Off.', 'Def.', 'Neu.', 'TOT'];
 const PERIOD_ROW: Row = ['Per', 'EV', 'PP', 'SH', 'TOT'];
@@ -128,10 +136,10 @@ function record(value: string | undefined, where: string): FaceoffRecord {
    const percent = Number(match?.[3]);
    if (!match || total < 1 || won > total || percent > 100)
       throw new ParseError(`Invalid faceoff figure "${value}" in ${where}`);
-   if (percent !== Math.round((100 * won) / total))
-      throw new ParseError(
-         `Percentage ${percent}% does not match ${won}-${total} in ${where}`,
-      );
+   consistent(
+      percent === Math.round((100 * won) / total),
+      `Percentage ${percent}% does not match ${won}-${total} in ${where}`,
+   );
    return { won, lost: total - won, total };
 }
 
@@ -157,7 +165,7 @@ function zones(columns: Row, where: string): FaceoffZones {
       neutral: record(neu, where),
       total: record(tot, where),
    };
-   check(
+   consistent(
       equal(
          result.total,
          add([result.offensive, result.defensive, result.neutral]),
@@ -199,7 +207,7 @@ function strengthRows(
             'neutral',
             'total',
          ] as const) {
-            check(
+            consistent(
                equal(totals[key], add(strengths.map((row) => row[key]))),
                `Strength rows do not add up to TOT (${key}) in ${where}`,
             );
@@ -228,7 +236,7 @@ function periodState(columns: Row, where: string): FaceoffByState {
       sh: record(sh, where),
       total: record(tot, where),
    };
-   check(
+   consistent(
       equal(result.total, add([result.ev, result.pp, result.sh])),
       `EV, PP and SH do not add up to the total in ${where}`,
    );
@@ -262,7 +270,7 @@ function periodTable(
    );
    const totals = periodState(last, `${where} TOT`);
    for (const key of ['ev', 'pp', 'sh', 'total'] as const) {
-      check(
+      consistent(
          equal(totals[key], add(periods.map((row) => row[key]))),
          `Period rows do not add up to TOT (${key}) in ${where}`,
       );
@@ -297,8 +305,8 @@ function playersTable(
    teamId: number,
    roster: ShiftRoster,
    where: string,
-): FaceoffPlayer[] {
-   const players: FaceoffPlayer[] = [];
+): FaceoffSummaryPlayer[] {
+   const players: FaceoffSummaryPlayer[] = [];
    let index = 0;
    while (index < table.length) {
       const heading = table[index];
@@ -364,11 +372,11 @@ function sideName(root: ReportNode, id: 'Visitor' | 'Home'): string {
    return nodeText(table);
 }
 
-export function parseFaceoffSummary(
+function readFaceoffSummary(
    gameId: number,
    html: string,
    roster: ShiftRoster,
-): APIResult<FaceoffSummaryReport> {
+): APIResult<Omit<FaceoffSummaryReport, 'warnings'>> {
    try {
       if (
          roster.id !== gameId ||
@@ -379,10 +387,6 @@ export function parseFaceoffSummary(
       ) {
          throw new ParseError('Invalid game-specific roster');
       }
-      if (gameId < FIRST_SUPPORTED_GAME)
-         throw new ParseError(
-            'Faceoff summary reports are supported from the 2010-11 season on',
-         );
       const root = readReport(html, 'faceoff summary');
       const tables = bodyTables(root);
       // Away summary, home summary, then the players of each team.
@@ -415,7 +419,7 @@ export function parseFaceoffSummary(
          teamName: string,
          summary: number,
          players: number,
-      ): FaceoffTeam => {
+      ): FaceoffSummaryTeam => {
          const period = periodTable(
             tables[summary + 1] ?? [],
             `${teamName} periods`,
@@ -429,7 +433,7 @@ export function parseFaceoffSummary(
             zone.end === tables[summary + 2]?.length,
             `Unexpected rows after TOT in ${teamName} zones`,
          );
-         check(
+         consistent(
             equal(zone.totals.total, period.totals.total),
             `Period and zone totals disagree for ${teamName}`,
          );
@@ -445,7 +449,7 @@ export function parseFaceoffSummary(
             'neutral',
             'total',
          ] as const) {
-            check(
+            consistent(
                equal(zone.totals[key], add(list.map((p) => p.totals[key]))),
                `Players do not add up to the team total (${key}) for ${teamName}`,
             );
@@ -462,7 +466,7 @@ export function parseFaceoffSummary(
       };
       const awayTeam = team(roster.awayTeam.id, awayName, 0, 7);
       const homeTeam = team(roster.homeTeam.id, homeName, 3, 9);
-      check(
+      consistent(
          awayTeam.totals.total.won + homeTeam.totals.total.won ===
             awayTeam.totals.total.total &&
             awayTeam.totals.total.total === homeTeam.totals.total.total &&
@@ -482,4 +486,17 @@ export function parseFaceoffSummary(
          }),
       };
    }
+}
+
+export function parseFaceoffSummary(
+   gameId: number,
+   html: string,
+   roster: ShiftRoster,
+): APIResult<FaceoffSummaryReport> {
+   const { value, warnings } = collectWarnings(() =>
+      readFaceoffSummary(gameId, html, roster),
+   );
+   return value.success
+      ? { success: true, data: { ...value.data, warnings } }
+      : value;
 }

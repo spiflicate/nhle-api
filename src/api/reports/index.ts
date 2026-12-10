@@ -21,13 +21,13 @@ import {
    parseEventSummary,
 } from './event-summary.ts';
 import {
-   type FaceoffSummaryReport,
-   parseFaceoffSummary,
-} from './faceoff-summary.ts';
-import {
    type FaceoffComparisonReport,
    parseFaceoffComparison,
 } from './faceoff-comparison.ts';
+import {
+   type FaceoffSummaryReport,
+   parseFaceoffSummary,
+} from './faceoff-summary.ts';
 import { type GameTimes, parseGameTimes } from './parse.ts';
 import { type PlayByPlayReport, parsePlayByPlay } from './play-by-play.ts';
 import {
@@ -56,25 +56,23 @@ export type {
    EventSummaryToi,
 } from './event-summary.ts';
 export type {
+   FaceoffComparisonPlayer,
+   FaceoffComparisonReport,
+   FaceoffComparisonTeam,
+   FaceoffPairing,
+   FaceoffPlayerLine,
+} from './faceoff-comparison.ts';
+export type {
    FaceoffByState,
    FaceoffPeriodRow,
-   FaceoffPlayer,
    FaceoffRecord,
    FaceoffStrengthLabel,
    FaceoffStrengthRow,
+   FaceoffSummaryPlayer,
    FaceoffSummaryReport,
-   FaceoffTeam,
+   FaceoffSummaryTeam,
    FaceoffZones,
 } from './faceoff-summary.ts';
-export type {
-   FaceoffComparisonReport,
-   FaceoffCount,
-   FaceoffPairing,
-   FaceoffPlayer,
-   FaceoffPlayerLine,
-   FaceoffTeam,
-   FaceoffZones,
-} from './faceoff-comparison.ts';
 export type { GameTimes, ReportTime } from './parse.ts';
 export type {
    PlayByPlayReport,
@@ -449,7 +447,7 @@ export async function shifts(
  * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
  * returns the report HTML (about 1 MB) without that request.
  *
- * Supported from 2010-11 on; older reports use other markup and give a
+ * Supported from 2007-08 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
  * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
  * number gives a ParseError, never partial data.
@@ -528,14 +526,17 @@ export async function playByPlay(
  *
  * Supported from 2008-09 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
- * (NotFoundError). An unreadable row, a total that doesn't add up or an
- * unmapped or ambiguous sweater number gives a ParseError, never partial
- * data.
+ * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
+ * number gives a ParseError. Figures the report prints that contradict each
+ * other (a total that isn't the sum of its rows) are returned as printed and
+ * listed in `warnings`.
  *
  * @example
  * const result = await reports.eventSummary(2026020494);
  * if (result.success) {
- *    const [mcdavid] = result.data.awayTeam.players.filter((p) => p.sweaterNumber === 97);
+ *    const mcdavid = result.data.awayTeam.players.find(
+ *       (p) => p.sweaterNumber === 97,
+ *    );
  *    console.log(mcdavid?.playerId, mcdavid?.toi?.total);
  * }
  */
@@ -603,10 +604,12 @@ export async function eventSummary(
  * NHL player IDs, unless `playByPlay` is supplied. `raw: true` returns the
  * report HTML without that request.
  *
- * Supported from 2010-11 on; older reports use other markup and give a
+ * Supported from 2007-08 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
- * (NotFoundError). Any unreadable figure, total that doesn't add up, or
- * unmapped or ambiguous sweater number gives a ParseError, never partial data.
+ * (NotFoundError). An unreadable figure or an unmapped or ambiguous sweater
+ * number gives a ParseError. Figures the report prints that contradict each
+ * other (a total that isn't the sum of its rows) are returned as printed and
+ * listed in `warnings`.
  *
  * @example
  * const result = await reports.faceoffSummary(2026020494);
@@ -682,7 +685,9 @@ export async function faceoffSummary(
  * Supported from 2007-08 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
  * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
- * number gives a ParseError, never partial data.
+ * number gives a ParseError. Figures the report prints that contradict each
+ * other (a total that isn't the sum of its rows) are returned as printed and
+ * listed in `warnings`.
  *
  * @example
  * const result = await reports.faceoffComparison(2026020494);
@@ -839,11 +844,12 @@ export async function playingRoster(
  *
  * Shootout attempts aren't counted, and the report has no goalie lines (use
  * the opposing team's shots). Extra-attacker shots with the goalie pulled
- * count as 5v5 and penalty shots as even strength. Supported from 2010-11
- * on; older seasons give a ParseError. A report that isn't published yet
- * gives the client's error (NotFoundError). An unreadable row, a sum that
- * doesn't add up or an unmapped or ambiguous sweater number gives a
- * ParseError, never partial data.
+ * count as 5v5 and penalty shots as even strength. Supported from 2007-08
+ * on; older reports give a ParseError. A report that isn't published yet
+ * gives the client's error (NotFoundError). An unreadable row or an
+ * unmapped or ambiguous sweater number gives a ParseError. Figures the
+ * report prints that contradict each other (a total that isn't the sum of
+ * its rows) are returned as printed and listed in `warnings`.
  *
  * @example
  * const result = await reports.shotSummary(2026020494);

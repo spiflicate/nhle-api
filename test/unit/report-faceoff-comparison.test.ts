@@ -73,6 +73,17 @@ function parseError(
    return result.error.message;
 }
 
+/** Parse a report whose figures contradict each other: data with warnings. */
+function warnings(
+   html = MODERN,
+   roster = MODERN_ROSTER,
+   gameId = roster.id,
+): string {
+   const list = parsed(html, roster, gameId).warnings;
+   expect(list.length).toBeGreaterThan(0);
+   return list.join('\n');
+}
+
 /** Replace the first `from` found at or after `after` (default: the start). */
 function edit(html: string, from: string, to: string, after = ''): string {
    const start = after ? html.indexOf(after) : 0;
@@ -287,30 +298,30 @@ describe('HTML faceoff comparison errors', () => {
       ).toContain('Invalid faceoff count');
    });
 
-   it('rejects a percentage that is not the printed ratio', () => {
-      expect(parseError(edit(MODERN, '1-3 / 33%', '1-3 / 34%'))).toContain(
+   it('warns about a percentage that is not the printed ratio', () => {
+      expect(warnings(edit(MODERN, '1-3 / 33%', '1-3 / 34%'))).toContain(
          'Inconsistent',
       );
-      expect(parseError(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
+      expect(warnings(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
          'Inconsistent',
       );
    });
 
-   it('rejects zones that do not add up to the total', () => {
-      expect(parseError(edit(MODERN, '4-9 / 44%', '5-9 / 56%'))).toContain(
+   it('warns about zones that do not add up to the total', () => {
+      expect(warnings(edit(MODERN, '4-9 / 44%', '5-9 / 56%'))).toContain(
          "don't add up",
       );
    });
 
-   it("rejects pairings that do not add up to the player's line", () => {
+   it("warns about pairings that do not add up to the player's line", () => {
       // Dickinson vs Eriksson Ek: 0-1 defensive (and in all) becomes 1-1
       const marker = 'vs. 14 C ERIKSSON EK, JOEL';
       let html = edit(MODERN, '0-1 / 0%', '1-1 / 100%', marker);
       html = edit(html, '0-1 / 0%', '1-1 / 100%', marker);
-      expect(parseError(html)).toContain("Pairings don't add up");
+      expect(warnings(html)).toContain("Pairings don't add up");
    });
 
-   it('rejects a pairing that differs between the two sides', () => {
+   it('warns about a pairing that differs between the two sides', () => {
       // Move Dickinson's 0-1 against Eriksson Ek from defensive to neutral and
       // adjust his line to match, so every sum holds and only the mirrored
       // side (Eriksson Ek's 1-1 offensive) disagrees.
@@ -323,7 +334,7 @@ describe('HTML faceoff comparison errors', () => {
       html = edit(html, '2-3 / 67%', '2-4 / 50%', name);
       html = edit(html, '>0-1 / 0%<', '>&nbsp;<', marker);
       html = edit(html, blank, 'lborder + bborder ">0-1 / 0%</td>', marker);
-      expect(parseError(html)).toContain('differs between the two sides');
+      expect(warnings(html)).toContain('differs between the two sides');
    });
 
    it('rejects an opponent who is not listed on the other team', () => {
@@ -498,5 +509,11 @@ describe('reports.faceoffComparison fetching', () => {
       const result: APIResult<FaceoffComparisonReport | string> =
          await faceoffComparison(MODERN_GAME, options);
       expect(result.success).toBeTrue();
+   });
+});
+
+describe('HTML faceoff comparison warnings', () => {
+   it('has none for a consistent report', () => {
+      expect(parsed().warnings).toEqual([]);
    });
 });

@@ -168,6 +168,25 @@ describe('HTML play-by-play parsing', () => {
       expect(event(report, 323).type).toBe('SOC');
    });
 
+   it('reads the 2007-08 markup', () => {
+      // PL report of 2007020120, NYR @ PIT, saved 2026-12-10, trimmed to
+      // events 1-3, 22, 91-94, 285 and 286. Kept rows are unchanged.
+      const html = fixture('PL020120-2007-trimmed.HTM');
+      const roster: ShiftRoster = JSON.parse(
+         fixture('roster-2007020120.json'),
+      );
+      const report = parsed(html, roster);
+      expect(report.awayTeam).toEqual({ id: 3, abbrev: 'NYR' });
+      expect(report.homeTeam).toEqual({ id: 5, abbrev: 'PIT' });
+      expect(report.events.map((e) => e.eventNumber)).toEqual([
+         1, 2, 3, 22, 91, 92, 93, 94, 285, 286,
+      ]);
+      const goal = event(report, 94);
+      expect(goal).toMatchObject({ period: 2, type: 'GOAL' });
+      expect(goal.onIce.away).toHaveLength(5);
+      expect(goal.onIce.home).toHaveLength(6);
+   });
+
    it('fails on an unmapped sweater number instead of guessing', () => {
       const roster = {
          ...MODERN_ROSTER,

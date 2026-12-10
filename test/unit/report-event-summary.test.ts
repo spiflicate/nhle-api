@@ -68,6 +68,17 @@ function parseError(
    return result.error.message;
 }
 
+/** Parse a report whose figures contradict each other: data with warnings. */
+function warnings(
+   html = MODERN,
+   roster = MODERN_ROSTER,
+   gameId = roster.id,
+): string {
+   const list = parsed(html, roster, gameId).warnings;
+   expect(list.length).toBeGreaterThan(0);
+   return list.join('\n');
+}
+
 function player(
    report: EventSummaryReport,
    side: 'awayTeam' | 'homeTeam',
@@ -310,30 +321,30 @@ describe('HTML event summary errors', () => {
       expect(parseError(html)).toContain('Invalid position Q');
    });
 
-   it('fails when a player total does not add up', () => {
+   it('warns when a player total does not add up', () => {
       // Points no longer goals + assists
-      expect(parseError(change(MODERN, 'MCDAVID', '>1<', '>2<'))).toContain(
+      expect(warnings(change(MODERN, 'MCDAVID', '>1<', '>2<'))).toContain(
          "Points don't add up",
       );
       // Time on ice no longer the sum of its parts
       expect(
-         parseError(change(MODERN, 'MCDAVID', '>19:16<', '>19:17<')),
+         warnings(change(MODERN, 'MCDAVID', '>19:16<', '>19:17<')),
       ).toContain("Time on ice doesn't add up");
       // Faceoff % no longer matches
-      expect(
-         parseError(change(MODERN, 'MCDAVID', '>80<', '>81<')),
-      ).toContain("Faceoff % doesn't match");
+      expect(warnings(change(MODERN, 'MCDAVID', '>80<', '>81<'))).toContain(
+         "Faceoff % doesn't match",
+      );
    });
 
-   it('fails when the team totals do not add up to the rows', () => {
+   it('warns when the team totals do not add up to the rows', () => {
       // The team penalty row is part of the penalty total
       const html = change(MODERN, 'TEAM PENALTY', '>1<', '>2<');
-      expect(parseError(html)).toContain("penalties don't add up");
+      expect(warnings(html)).toContain("penalties don't add up");
    });
 
-   it('fails when the summaries disagree with the totals', () => {
+   it('warns when the summaries disagree with the totals', () => {
       const html = change(MODERN, 'SHOTS SUMMARY', '>5-32<', '>5-33<');
-      expect(parseError(html)).toContain("Strength totals don't add up");
+      expect(warnings(html)).toContain("Strength totals don't add up");
    });
 
    it('fails on an unmapped sweater number', () => {
@@ -493,5 +504,11 @@ describe('reports.eventSummary fetching', () => {
       const result: APIResult<EventSummaryReport | string> =
          await eventSummary(MODERN_GAME, options);
       expect(result.success).toBeTrue();
+   });
+});
+
+describe('HTML event summary warnings', () => {
+   it('has none for a consistent report', () => {
+      expect(parsed().warnings).toEqual([]);
    });
 });

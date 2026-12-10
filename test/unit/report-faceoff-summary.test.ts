@@ -47,6 +47,11 @@ const LEGACY = fixture('FS020120-2010.HTM');
 const LEGACY_ROSTER: ShiftRoster = JSON.parse(
    fixture('roster-2010020120.json'),
 );
+/** FS report of 2007020120, saved 2026-12-10, whole: the oldest markup checked. */
+const OLDEST = fixture('FS020120-2007.HTM');
+const OLDEST_ROSTER: ShiftRoster = JSON.parse(
+   fixture('roster-2007020120.json'),
+);
 const PLAYOFF = fixture('FS030184-playoff.HTM');
 const PLAYOFF_ROSTER: ShiftRoster = JSON.parse(
    fixture('roster-2025030184.json'),
@@ -82,6 +87,17 @@ function parseError(
    if (result.success) return '';
    expect(result.error).toBeInstanceOf(ParseError);
    return result.error.message;
+}
+
+/** Parse a report whose figures contradict each other: data with warnings. */
+function warnings(
+   html = MODERN,
+   roster = MODERN_ROSTER,
+   gameId = roster.id,
+): string {
+   const list = parsed(html, roster, gameId).warnings;
+   expect(list.length).toBeGreaterThan(0);
+   return list.join('\n');
 }
 
 /** Replace text that must be present exactly where expected. */
@@ -225,9 +241,14 @@ describe('HTML faceoff summary parsing', () => {
       ).not.toContain('6v4' as never);
    });
 
-   it('fails before 2010-11, with the roster of that game', () => {
-      const old = { ...LEGACY_ROSTER, id: 2009020120 };
-      expect(parseError(LEGACY, old)).toContain('2010-11');
+   it('reads the 2007-08 markup', () => {
+      const report = parsed(OLDEST, OLDEST_ROSTER);
+      expect(report.gameId).toBe(2007020120);
+      expect(report.warnings).toEqual([]);
+      expect(report.awayTeam.totals.total.total).toBe(
+         report.homeTeam.totals.total.total,
+      );
+      expect(report.awayTeam.players.length).toBeGreaterThan(0);
    });
 });
 
@@ -259,40 +280,40 @@ describe('HTML faceoff summary failures', () => {
       );
    });
 
-   it('fails when a printed percentage is wrong', () => {
-      expect(parseError(edit(MODERN, '3-11/27%', '3-11/28%'))).toContain(
+   it('warns when a printed percentage is wrong', () => {
+      expect(warnings(edit(MODERN, '3-11/27%', '3-11/28%'))).toContain(
          'does not match',
       );
    });
 
-   it('fails when a row does not add up to its total', () => {
+   it('warns when a row does not add up to its total', () => {
       // EV 3-11 + PP 0-1 + SH 1-2 would be 4-14
-      expect(parseError(edit(MODERN, '4-14/29%', '5-14/36%'))).toContain(
+      expect(warnings(edit(MODERN, '4-14/29%', '5-14/36%'))).toContain(
          'do not add up',
       );
    });
 
-   it('fails when periods do not add up to TOT', () => {
-      expect(parseError(edit(MODERN, '22-46/48%', '23-46/50%'))).toContain(
+   it('warns when periods do not add up to TOT', () => {
+      expect(warnings(edit(MODERN, '22-46/48%', '23-46/50%'))).toContain(
          'do not add up',
       );
    });
 
-   it('fails when a player row does not add up', () => {
+   it('warns when a player row does not add up', () => {
       // Dickinson's 5v5 zones: 1-3 + 1-3 + 1-2 = 3-8
-      expect(parseError(edit(MODERN, '3-8/38%', '4-8/50%'))).toContain(
+      expect(warnings(edit(MODERN, '3-8/38%', '4-8/50%'))).toContain(
          'do not add up',
       );
    });
 
-   it('fails when players do not add up to the team', () => {
+   it('warns when players do not add up to the team', () => {
       const start = MODERN.indexOf('DACH, COLTON');
       const end = MODERN.indexOf('MICHAELS, OWEN');
       const changed =
          MODERN.slice(0, start) +
          MODERN.slice(start, end).replaceAll('0-1/0%', '1-1/100%') +
          MODERN.slice(end);
-      expect(parseError(changed)).toContain(
+      expect(warnings(changed)).toContain(
          'Players do not add up to the team total',
       );
    });
@@ -461,5 +482,11 @@ describe('reports.faceoffSummary fetching', () => {
       const result: APIResult<FaceoffSummaryReport | string> =
          await faceoffSummary(MODERN_GAME, options);
       expect(result.success).toBeTrue();
+   });
+});
+
+describe('HTML faceoff summary warnings', () => {
+   it('has none for a consistent report', () => {
+      expect(parsed().warnings).toEqual([]);
    });
 });

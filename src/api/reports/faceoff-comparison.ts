@@ -10,12 +10,14 @@
  * The report prints each pairing from both players' side. Both are read
  * and checked against each other (a player's offensive-zone faceoff is
  * the opponent's defensive-zone one), and every player's pairings must
- * add up to the player's own line, so a markup change surfaces as an
- * error instead of wrong numbers.
+ * add up to the player's own line. A mismatch is listed in `warnings`,
+ * with the figures as printed. Before 2009-10 the JSON play-by-play has no
+ * faceoffs to cross-check against.
  */
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { PositionCode } from '#/types/index.ts';
+import type { FaceoffRecord, FaceoffZones } from './faceoff-summary.ts';
 import {
    attribute,
    cells,
@@ -25,29 +27,10 @@ import {
    readReport,
 } from './html.ts';
 import type { ShiftRoster } from './shifts.ts';
-
-/** Faceoffs of one kind. The report prints `won-total / percentage`. */
-export interface FaceoffCount {
-   won: number;
-   lost: number;
-   total: number;
-}
-
-/**
- * Faceoffs by the zone the faceoff was taken in, from the point of view of
- * the player (or team) the line belongs to. A blank cell in the report is
- * a zero count.
- */
-export interface FaceoffZones {
-   offensive: FaceoffCount;
-   defensive: FaceoffCount;
-   neutral: FaceoffCount;
-   /** The report's `TOT` column: the three zones added up. */
-   total: FaceoffCount;
-}
+import { collectWarnings, inconsistent } from './warnings.ts';
 
 /** A player as the report lists him. */
-export interface FaceoffPlayer {
+export interface FaceoffComparisonPlayer {
    playerId: number;
    sweaterNumber: number;
    /** As printed in the report. */
@@ -58,18 +41,18 @@ export interface FaceoffPlayer {
 
 /** A player's faceoffs against all opponents. */
 export interface FaceoffPlayerLine {
-   player: FaceoffPlayer;
+   player: FaceoffComparisonPlayer;
    zones: FaceoffZones;
 }
 
 /** One player's faceoffs against one opposing player. */
 export interface FaceoffPairing {
-   player: FaceoffPlayer;
-   opponent: FaceoffPlayer;
+   player: FaceoffComparisonPlayer;
+   opponent: FaceoffComparisonPlayer;
    zones: FaceoffZones;
 }
 
-export interface FaceoffTeam {
+export interface FaceoffComparisonTeam {
    id: number;
    /** As printed, e.g. `EDMONTON OILERS`. */
    name: string;
@@ -85,8 +68,15 @@ export interface FaceoffTeam {
 export interface FaceoffComparisonReport {
    gameId: number;
    source: 'html';
-   awayTeam: FaceoffTeam;
-   homeTeam: FaceoffTeam;
+   awayTeam: FaceoffComparisonTeam;
+   homeTeam: FaceoffComparisonTeam;
+   /**
+    * Figures the report prints that contradict each other (a total that
+    * isn't the sum of its rows, a percentage that doesn't match its
+    * counts), one message each. The data is as printed; empty when the
+    * report is consistent.
+    */
+   warnings: string[];
 }
 
 const POSITIONS: readonly string[] = ['C', 'L', 'R', 'D', 'G'];
@@ -98,7 +88,7 @@ function positive(value: unknown): value is number {
 }
 
 /** `3-5 / 60%`, or blank for none. */
-function count(text: string, where: string): FaceoffCount {
+function count(text: string, where: string): FaceoffRecord {
    if (text === '') return { won: 0, lost: 0, total: 0 };
    const match = /^(\d+)-(\d+) \/ (\d+)%$/.exec(text);
    if (!match)
@@ -111,12 +101,12 @@ function count(text: string, where: string): FaceoffCount {
       won > total ||
       Number(match[3]) !== Math.round((won / total) * 100)
    ) {
-      throw new ParseError(`Inconsistent faceoff count "${text}" ${where}`);
+      inconsistent(`Inconsistent faceoff count "${text}" ${where}`);
    }
    return { won, lost: total - won, total };
 }
 
-function add(a: FaceoffCount, b: FaceoffCount): FaceoffCount {
+function add(a: FaceoffRecord, b: FaceoffRecord): FaceoffRecord {
    return {
       won: a.won + b.won,
       lost: a.lost + b.lost,
@@ -124,7 +114,7 @@ function add(a: FaceoffCount, b: FaceoffCount): FaceoffCount {
    };
 }
 
-function same(a: FaceoffCount, b: FaceoffCount): boolean {
+function same(a: FaceoffRecord, b: FaceoffRecord): boolean {
    return a.won === b.won && a.lost === b.lost && a.total === b.total;
 }
 
@@ -139,12 +129,12 @@ function zones(columns: ReportNode[], where: string): FaceoffZones {
       throw new ParseError(`Unreadable faceoff cells ${where}`);
    const sum = add(add(offensive, defensive), neutral);
    if (!same(sum, total))
-      throw new ParseError(`Zone counts don't add up to TOT ${where}`);
+      inconsistent(`Zone counts don't add up to TOT ${where}`);
    return { offensive, defensive, neutral, total };
 }
 
 function sumZones(list: FaceoffZones[]): FaceoffZones {
-   const empty = (): FaceoffCount => ({ won: 0, lost: 0, total: 0 });
+   const empty = (): FaceoffRecord => ({ won: 0, lost: 0, total: 0 });
    const out: FaceoffZones = {
       offensive: empty(),
       defensive: empty(),
@@ -171,7 +161,7 @@ function sameZones(a: FaceoffZones, b: FaceoffZones): boolean {
 
 /** The same faceoffs seen from the opponent: won and lost swap, zones mirror. */
 function mirror(z: FaceoffZones): FaceoffZones {
-   const flip = (c: FaceoffCount): FaceoffCount => ({
+   const flip = (c: FaceoffRecord): FaceoffRecord => ({
       won: c.lost,
       lost: c.won,
       total: c.total,
@@ -245,7 +235,7 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
       if (!current || !last) return;
       const mine = team.pairings.filter((p) => p.player === current);
       if (!sameZones(sumZones(mine.map((p) => p.zones)), last.zones)) {
-         throw new ParseError(
+         inconsistent(
             `Pairings don't add up to the player's total (${label} #${current.sweaterNumber})`,
          );
       }
@@ -325,7 +315,7 @@ function mapPlayer(
    printed: PrintedPlayer,
    teamId: number,
    roster: ShiftRoster,
-): FaceoffPlayer {
+): FaceoffComparisonPlayer {
    const ids = new Set(
       roster.rosterSpots
          .filter(
@@ -375,8 +365,12 @@ function crossCheck(away: PrintedTeam, home: PrintedTeam): void {
                p.player.sweaterNumber === pairing.opponent.sweaterNumber &&
                p.opponent.sweaterNumber === pairing.player.sweaterNumber,
          );
-         if (!back || !sameZones(back.zones, mirror(pairing.zones)))
+         if (!back)
             throw new ParseError(
+               `Pairing #${pairing.player.sweaterNumber} vs #${pairing.opponent.sweaterNumber} is missing from the other side`,
+            );
+         if (!sameZones(back.zones, mirror(pairing.zones)))
+            inconsistent(
                `Pairing #${pairing.player.sweaterNumber} vs #${pairing.opponent.sweaterNumber} differs between the two sides`,
             );
       }
@@ -387,9 +381,12 @@ function build(
    printed: PrintedTeam,
    teamId: number,
    roster: ShiftRoster,
-): FaceoffTeam {
-   const players = new Map<PrintedPlayer, FaceoffPlayer>();
-   const player = (p: PrintedPlayer, id: number): FaceoffPlayer => {
+): FaceoffComparisonTeam {
+   const players = new Map<PrintedPlayer, FaceoffComparisonPlayer>();
+   const player = (
+      p: PrintedPlayer,
+      id: number,
+   ): FaceoffComparisonPlayer => {
       const known = players.get(p);
       if (known) return known;
       const mapped = mapPlayer(p, id, roster);
@@ -417,11 +414,11 @@ function build(
    };
 }
 
-export function parseFaceoffComparison(
+function readFaceoffComparison(
    gameId: number,
    html: string,
    roster: ShiftRoster,
-): APIResult<FaceoffComparisonReport> {
+): APIResult<Omit<FaceoffComparisonReport, 'warnings'>> {
    try {
       if (
          roster.id !== gameId ||
@@ -499,4 +496,17 @@ export function parseFaceoffComparison(
          ),
       };
    }
+}
+
+export function parseFaceoffComparison(
+   gameId: number,
+   html: string,
+   roster: ShiftRoster,
+): APIResult<FaceoffComparisonReport> {
+   const { value, warnings } = collectWarnings(() =>
+      readFaceoffComparison(gameId, html, roster),
+   );
+   return value.success
+      ? { success: true, data: { ...value.data, warnings } }
+      : value;
 }
