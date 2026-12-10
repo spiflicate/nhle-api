@@ -749,6 +749,16 @@ const htmlReports: DriftCheck[] = [
       name: 'reports.playingRoster (raw)',
       run: () => reports.playingRoster(GAME, { raw: true }),
    },
+   { name: 'reports.shotSummary', run: () => reports.shotSummary(GAME) },
+   {
+      // The oldest season the parser supports, with overtime and a shootout
+      name: 'reports.shotSummary (2010-11)',
+      run: () => reports.shotSummary(2010020120),
+   },
+   {
+      name: 'reports.shotSummary (raw)',
+      run: () => reports.shotSummary(GAME, { raw: true }),
+   },
    {
       name: 'reports.gameTimes (unknown game)',
       run: () => reports.gameTimes(2024010999),
