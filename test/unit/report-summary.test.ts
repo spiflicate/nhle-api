@@ -157,6 +157,18 @@ describe('Game Summary parser', () => {
       expect(goal?.time).toBe('');
       expect(goal?.strength).toBe('');
    });
+   it('fails on a report printed for another game', () => {
+      const result = parseGameSummary(
+         GAME,
+         FIXTURE.replace('Game 0180', 'Game 0181'),
+         new Date(START),
+      );
+      expect(result.success).toBeFalse();
+      if (!result.success)
+         expect(result.error.message).toBe(
+            'Game Summary report is not for game 2026020180',
+         );
+   });
    it('handles missing attendance and unset start/end times', () => {
       const summary = parsed(
          FIXTURE.replace(

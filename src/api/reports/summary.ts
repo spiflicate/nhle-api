@@ -10,6 +10,7 @@ import {
    rows,
 } from './html.ts';
 import { type GameTimes, parseGameTimes } from './parse.ts';
+import { checkGameNumber, runParser } from './parser.ts';
 
 export interface SummaryTeam {
    name: string;
@@ -136,8 +137,9 @@ export function parseGameSummary(
 ): APIResult<GameSummary> {
    const times = parseGameTimes(html, scheduledStart);
    if (!times.success) return times;
-   try {
-      const root = readReport(html);
+   return runParser('Game Summary', (): GameSummary => {
+      const root = readReport(html, 'Game Summary');
+      checkGameNumber(root, gameId, 'Game Summary');
       const tables = descendants(root, 'table');
       const byId = (id: string) =>
          required(
@@ -338,42 +340,29 @@ export function parseGameSummary(
            })
          : [];
       return {
-         success: true,
-         data: {
-            gameId,
-            source: 'html',
-            times: times.data,
-            awayTeam: team('Visitor'),
-            homeTeam: team('Home'),
-            attendance: attendance
-               ? integer(attendance[1]?.replaceAll(',', ''))
-               : null,
-            venue: attendance?.[2] ?? null,
-            status: required(info[info.length - 1], 'status'),
-            goals,
-            penalties,
-            byPeriod,
-            powerPlays: pair(matching(['5v4', '5v3', '4v3']), strength),
-            evenStrength: pair(matching(['5v5', '4v4', '3v3']), strength),
-            goalies,
-            officials: {
-               referees: officialsAt(1, 0),
-               linespeople: officialsAt(1, 1),
-               standbyReferees: officialRows[3] ? officialsAt(3, 0) : [],
-               standbyLinespeople: officialRows[3] ? officialsAt(3, 1) : [],
-            },
-            stars,
+         gameId,
+         source: 'html',
+         times: times.data,
+         awayTeam: team('Visitor'),
+         homeTeam: team('Home'),
+         attendance: attendance
+            ? integer(attendance[1]?.replaceAll(',', ''))
+            : null,
+         venue: attendance?.[2] ?? null,
+         status: required(info[info.length - 1], 'status'),
+         goals,
+         penalties,
+         byPeriod,
+         powerPlays: pair(matching(['5v4', '5v3', '4v3']), strength),
+         evenStrength: pair(matching(['5v5', '4v4', '3v3']), strength),
+         goalies,
+         officials: {
+            referees: officialsAt(1, 0),
+            linespeople: officialsAt(1, 1),
+            standbyReferees: officialRows[3] ? officialsAt(3, 0) : [],
+            standbyLinespeople: officialRows[3] ? officialsAt(3, 1) : [],
          },
+         stars,
       };
-   } catch (error) {
-      return {
-         success: false,
-         error:
-            error instanceof ParseError
-               ? error
-               : new ParseError('Unable to parse Game Summary', {
-                    cause: error,
-                 }),
-      };
-   }
+   });
 }

@@ -8,6 +8,7 @@
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { GamecenterPlayByPlay } from '#/types/index.ts';
+import { checkRoster, playerIdFor, positive, runParser } from './parser.ts';
 
 /** Minimal game-specific context needed to resolve report sweater numbers. */
 export interface ShiftRoster {
@@ -59,12 +60,6 @@ function clock(value: string): { value: string; seconds: number } {
       value: `${match[1]?.padStart(2, '0')}:${match[2]}`,
       seconds: Number(match[1]) * 60 + Number(match[2]),
    };
-}
-
-function positive(value: unknown): value is number {
-   return (
-      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-   );
 }
 
 function teamShifts(
@@ -133,18 +128,7 @@ function teamShifts(
                `Inconsistent shift clocks for sweater ${sweater}`,
             );
          }
-         const matches = roster.rosterSpots.filter(
-            (player) =>
-               player.teamId === teamId &&
-               player.sweaterNumber === sweaterNumber,
-         );
-         const ids = new Set(matches.map((player) => player.playerId));
-         const playerId = matches[0]?.playerId;
-         if (ids.size !== 1 || !positive(playerId)) {
-            throw new ParseError(
-               `Unmapped or ambiguous sweater ${sweater} for team ${teamId}`,
-            );
-         }
+         const playerId = playerIdFor(roster, teamId, sweaterNumber);
          shifts.push({
             id: null,
             eventNumber: null,
@@ -171,31 +155,12 @@ export function parseShifts(
    away: string,
    roster: ShiftRoster,
 ): APIResult<ShiftChart> {
-   try {
-      if (
-         roster.id !== gameId ||
-         !positive(roster.homeTeam?.id) ||
-         !positive(roster.awayTeam?.id) ||
-         roster.homeTeam.id === roster.awayTeam.id ||
-         !Array.isArray(roster.rosterSpots)
-      ) {
-         throw new ParseError('Invalid game-specific shift roster');
-      }
+   return runParser('time-on-ice', (): ShiftChart => {
+      checkRoster(roster, gameId);
       const data = [
          ...teamShifts(home, gameId, roster.homeTeam.id, roster),
          ...teamShifts(away, gameId, roster.awayTeam.id, roster),
       ];
-      return {
-         success: true,
-         data: { gameId, source: 'html', total: data.length, data },
-      };
-   } catch (error) {
-      if (error instanceof ParseError) return { success: false, error };
-      return {
-         success: false,
-         error: new ParseError('Unable to parse time-on-ice reports', {
-            cause: error,
-         }),
-      };
-   }
+      return { gameId, source: 'html', total: data.length, data };
+   });
 }

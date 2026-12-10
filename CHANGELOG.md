@@ -11,13 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `stats.season.getActiveSeason()` for the season and game type the stats site currently shows (`/componentSeason`), typed as `ActiveSeason`
 - Weekly API endpoint discovery (`bun run discover`, GitHub workflow "API discovery"): lists the paths nhl.com's own apps request that the library doesn't call, per API (api-web v1 and v2 separately, and the Stats API), Stats API reports `/config` names that the report types don't, and any WADL or OpenAPI document that answers again
-- `reports.playByPlay(gameId, { playByPlay?, raw? })` parses the HTML play-by-play report (PL): every event with the players on the ice for both teams (player ID, sweater number, position), which the JSON play-by-play doesn't carry. Supported from 2010-11 on, with drift checks for a current and a 2010-11 game (#14)
+- `reports.playByPlay(gameId, { playByPlay?, raw? })` parses the HTML play-by-play report (PL): every event with the players on the ice for both teams (player ID, sweater number, position), which the JSON play-by-play doesn't carry. Supported from 2007-08 on, with drift checks for a current, a 2010-11 and a 2007-08 game (#14)
+- Parsers for the other HTML game reports, each with player IDs from the game's JSON roster and a `raw` option: `reports.eventSummary` (ES, per-player box score, 2008-09 on), `reports.faceoffSummary` (FS, faceoffs by period, strength and zone, 2007-08 on), `reports.faceoffComparison` (FC, head-to-head faceoff pairings by zone, 2007-08 on), `reports.playingRoster` (RO, starting lineup, captains, scratches, coaches and officials, 2007-08 on) and `reports.shotSummary` (SS, goals and shots by period and strength, 2007-08 on)
+- `warnings` on the ES, FS, FC and SS results: a published report whose own figures don't add up is returned as printed, with one message per inconsistency, instead of failing
 - `last10Games` on `gc.player.v2.home` (`PlayerHomeLast10Games`): the player's last ten games this season with per-game lines, badges and career milestones, and totals (skaters: points, high-danger shots, hardest shot, TOI per game; goalies: record, save %, GAA). Newly returned by the API
 
 ### Changed
 
 - `penaltyMinutes` on `gc.team.stats` goalies is optional: the API leaves it out for some goalies in older seasons (e.g. 2015-16, 2020-21). It is present for every goalie from 2023-24 on. Code that assigns it to a `number` needs a fallback
 - `stats.season.getGames` now needs an `id=` term in `cayenneExp`: since 2026-12-03 the Stats API answers any other filter, or none, with `ClientError: Invalid filter`. The docs and the drift check use `id=<gameId>`; for a day's or a season's games use `gc.game.schedule` or `gc.team.schedule`
+- `reports.shifts` and `reports.gameSummary` error messages follow the same wording as the other report parsers: `Invalid game-specific roster` (was `... shift roster`), `Unable to parse the time-on-ice report` and `Unable to parse the Game Summary report`. The error types are unchanged
 
 ## [0.8.0] - 2026-11-12
 

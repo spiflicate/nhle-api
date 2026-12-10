@@ -684,13 +684,95 @@ const htmlReports: DriftCheck[] = [
    },
    { name: 'reports.playByPlay', run: () => reports.playByPlay(GAME) },
    {
-      // The oldest markup the parser supports, with overtime and a shootout
+      // Overtime and a shootout
       name: 'reports.playByPlay (2010-11)',
       run: () => reports.playByPlay(2010020120),
    },
    {
+      // The oldest markup the parser supports
+      name: 'reports.playByPlay (2007-08)',
+      run: () => reports.playByPlay(2007020120),
+   },
+   {
       name: 'reports.playByPlay (raw)',
       run: () => reports.playByPlay(GAME, { raw: true }),
+   },
+   { name: 'reports.eventSummary', run: () => reports.eventSummary(GAME) },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.eventSummary (2008-09)',
+      run: () => reports.eventSummary(2008020100),
+   },
+   {
+      name: 'reports.eventSummary (raw)',
+      run: () => reports.eventSummary(GAME, { raw: true }),
+   },
+   {
+      name: 'reports.faceoffSummary',
+      run: () => reports.faceoffSummary(GAME),
+   },
+   {
+      // Overtime
+      name: 'reports.faceoffSummary (2010-11)',
+      run: () => reports.faceoffSummary(2010020120),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.faceoffSummary (2007-08)',
+      run: () => reports.faceoffSummary(2007020120),
+   },
+   {
+      name: 'reports.faceoffSummary (raw)',
+      run: () => reports.faceoffSummary(GAME, { raw: true }),
+   },
+   {
+      name: 'reports.faceoffComparison',
+      run: () => reports.faceoffComparison(GAME),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.faceoffComparison (2007-08)',
+      run: () => reports.faceoffComparison(2007020120),
+   },
+   {
+      name: 'reports.faceoffComparison (2010-11)',
+      run: () => reports.faceoffComparison(2010020120),
+   },
+   {
+      name: 'reports.faceoffComparison (raw)',
+      run: () => reports.faceoffComparison(GAME, { raw: true }),
+   },
+   {
+      name: 'reports.playingRoster',
+      run: () => reports.playingRoster(GAME),
+   },
+   {
+      // The oldest markup the parser supports (officials beside headings)
+      name: 'reports.playingRoster (2007-08)',
+      run: () => reports.playingRoster(2007020177),
+   },
+   {
+      name: 'reports.playingRoster (2010-11)',
+      run: () => reports.playingRoster(2010020120),
+   },
+   {
+      name: 'reports.playingRoster (raw)',
+      run: () => reports.playingRoster(GAME, { raw: true }),
+   },
+   { name: 'reports.shotSummary', run: () => reports.shotSummary(GAME) },
+   {
+      // The oldest season the parser supports, with overtime and a shootout
+      name: 'reports.shotSummary (2010-11)',
+      run: () => reports.shotSummary(2010020120),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.shotSummary (2007-08)',
+      run: () => reports.shotSummary(2007020100),
+   },
+   {
+      name: 'reports.shotSummary (raw)',
+      run: () => reports.shotSummary(GAME, { raw: true }),
    },
    {
       name: 'reports.gameTimes (unknown game)',
