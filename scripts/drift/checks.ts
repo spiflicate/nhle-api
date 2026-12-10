@@ -693,6 +693,23 @@ const htmlReports: DriftCheck[] = [
       run: () => reports.playByPlay(GAME, { raw: true }),
    },
    {
+      name: 'reports.playingRoster',
+      run: () => reports.playingRoster(GAME),
+   },
+   {
+      // The oldest markup the parser supports (officials beside headings)
+      name: 'reports.playingRoster (2007-08)',
+      run: () => reports.playingRoster(2007020177),
+   },
+   {
+      name: 'reports.playingRoster (2010-11)',
+      run: () => reports.playingRoster(2010020120),
+   },
+   {
+      name: 'reports.playingRoster (raw)',
+      run: () => reports.playingRoster(GAME, { raw: true }),
+   },
+   {
       name: 'reports.gameTimes (unknown game)',
       run: () => reports.gameTimes(2024010999),
       expectError: 'NotFoundError',

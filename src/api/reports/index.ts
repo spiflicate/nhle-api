@@ -19,6 +19,10 @@ import {
 import { type GameTimes, parseGameTimes } from './parse.ts';
 import { type PlayByPlayReport, parsePlayByPlay } from './play-by-play.ts';
 import {
+   type PlayingRosterReport,
+   parsePlayingRoster,
+} from './playing-roster.ts';
+import {
    parseShifts,
    type ShiftChart,
    type ShiftRoster,
@@ -34,6 +38,14 @@ export type {
    ReportStrength,
    ReportTeam,
 } from './play-by-play.ts';
+export type {
+   PlayingRosterReport,
+   RosterCaptaincy,
+   RosterOfficial,
+   RosterPlayer,
+   RosterScratch,
+   RosterTeam,
+} from './playing-roster.ts';
 export type { ReportShift, ShiftChart, ShiftRoster } from './shifts.ts';
 export type {
    GameSummary,
@@ -63,6 +75,11 @@ export interface ShiftsOptions extends ReportOptions {
 }
 
 export interface PlayByPlayOptions extends ReportOptions {
+   /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
+   playByPlay?: ShiftRoster;
+}
+
+export interface PlayingRosterOptions extends ReportOptions {
    /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
    playByPlay?: ShiftRoster;
 }
@@ -418,6 +435,88 @@ export async function playByPlay(
       success: false,
       error: new ParseError(result.error.message, {
          endpoint: url(parsed, 'PL'),
+      }),
+   };
+}
+
+/**
+ * Read the HTML playing roster report (RO): each team's dressed players
+ * with the starting lineup and captain/alternate markers, the scratches,
+ * head coaches and officials.
+ *
+ * The JSON feeds have the dressed players (play-by-play `rosterSpots`) and
+ * the scratches, coaches and officials (right-rail `gameInfo`); the report
+ * adds the starting lineup, the captain markers and the scratches' sweater
+ * numbers and positions.
+ *
+ * Parsed mode also fetches the JSON play-by-play to join team and sweater
+ * numbers to NHL player IDs for the dressed players, unless `playByPlay` is
+ * supplied. Scratches have no ID: they aren't in that roster. `raw: true`
+ * returns the report HTML without that request.
+ *
+ * Supported from 2007-08 on; the 2006-07 report uses other markup and gives
+ * a ParseError. A report that isn't published yet gives the client's error
+ * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
+ * number gives a ParseError, never partial data.
+ *
+ * @example
+ * const result = await reports.playingRoster(2026020494);
+ * if (result.success) {
+ *    const starters = result.data.homeTeam.players.filter((p) => p.starter);
+ *    console.log(starters.map((p) => p.name));
+ * }
+ */
+export function playingRoster(
+   gameId: GameId,
+   options: PlayingRosterOptions & { raw: true },
+): Promise<APIResult<string>>;
+export function playingRoster(
+   gameId: GameId,
+   options?: PlayingRosterOptions & { raw?: false },
+): Promise<APIResult<PlayingRosterReport>>;
+export function playingRoster(
+   gameId: GameId,
+   options: PlayingRosterOptions,
+): Promise<APIResult<PlayingRosterReport | string>>;
+export async function playingRoster(
+   gameId: GameId,
+   options: PlayingRosterOptions = {},
+): Promise<APIResult<PlayingRosterReport | string>> {
+   const parsed = GameIdAT(gameId);
+   if (isParseError(parsed)) {
+      return { success: false, error: new ValidationError(parsed.summary) };
+   }
+   if (options.raw !== undefined && typeof options.raw !== 'boolean') {
+      return {
+         success: false,
+         error: new ValidationError('raw must be a boolean'),
+      };
+   }
+   if (
+      !options.raw &&
+      options.playByPlay &&
+      options.playByPlay.id !== parsed
+   ) {
+      return {
+         success: false,
+         error: new ValidationError(
+            'playByPlay must belong to the requested game',
+         ),
+      };
+   }
+   const report = await reportsClient.getText(reportPath(parsed, 'RO'));
+   if (!report.success || options.raw) return report;
+
+   const roster = options.playByPlay
+      ? { success: true as const, data: options.playByPlay }
+      : await gamecenterPlayByPlay(parsed);
+   if (!roster.success) return roster;
+   const result = parsePlayingRoster(parsed, report.data, roster.data);
+   if (result.success) return result;
+   return {
+      success: false,
+      error: new ParseError(result.error.message, {
+         endpoint: url(parsed, 'RO'),
       }),
    };
 }
