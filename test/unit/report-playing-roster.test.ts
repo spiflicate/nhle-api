@@ -305,13 +305,13 @@ describe('HTML playing roster parsing', () => {
    it('fails on a report printed for another game', () => {
       const other = { ...MODERN_ROSTER, id: MODERN_GAME + 1 };
       expect(parseError(MODERN, other)).toContain(
-         `Report is not for game ${MODERN_GAME + 1}`,
+         `Playing Roster report is not for game ${MODERN_GAME + 1}`,
       );
    });
 
    it('fails on a truncated report', () => {
       expect(parseError(MODERN.slice(0, MODERN.length / 2))).toContain(
-         'Incomplete playing roster HTML',
+         'Incomplete Playing Roster HTML',
       );
    });
 
@@ -333,7 +333,7 @@ describe('HTML playing roster parsing', () => {
          '<td align="center" width="15%" class="bold">D</td>',
          '<td align="center" width="15%" class="bold">X</td>',
       );
-      expect(parseError(html)).toContain('Invalid roster player 2 X');
+      expect(parseError(html)).toContain('Invalid roster position X');
    });
 
    it('fails on a bad sweater number', () => {
@@ -342,7 +342,7 @@ describe('HTML playing roster parsing', () => {
          'class="">5</td>',
          'class="">five</td>',
       );
-      expect(parseError(html)).toContain('Invalid roster player five D');
+      expect(parseError(html)).toContain('Invalid sweater number "five"');
    });
 
    it('fails on a row with the wrong number of cells', () => {

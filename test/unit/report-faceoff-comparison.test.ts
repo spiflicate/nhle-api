@@ -235,7 +235,7 @@ describe('HTML faceoff comparison parsing', () => {
          id: 2005020120,
       };
       expect(parseError(UNSUPPORTED, roster)).toMatch(
-         /faceoff comparison|Unsupported/,
+         /Faceoff Comparison|Unsupported/,
       );
    });
 });
@@ -281,7 +281,9 @@ describe('HTML faceoff comparison errors', () => {
 
    it('rejects a report for another game', () => {
       const roster = { ...MODERN_ROSTER, id: MODERN_GAME + 1 };
-      expect(parseError(MODERN, roster)).toContain('game 0494');
+      expect(parseError(MODERN, roster)).toContain(
+         'not for game 2026020495',
+      );
    });
 
    it('rejects a team that does not match the report header', () => {
@@ -295,15 +297,19 @@ describe('HTML faceoff comparison errors', () => {
    it('rejects an unreadable value', () => {
       expect(
          parseError(edit(MODERN, '1-3 / 33%', 'one / third')),
-      ).toContain('Invalid faceoff count');
+      ).toContain('Invalid faceoff figure');
    });
 
    it('warns about a percentage that is not the printed ratio', () => {
       expect(warnings(edit(MODERN, '1-3 / 33%', '1-3 / 34%'))).toContain(
-         'Inconsistent',
+         "doesn't match 1-3",
       );
-      expect(warnings(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
-         'Inconsistent',
+   });
+
+   it('rejects more faceoffs won than taken', () => {
+      // Not representable (lost would be negative), so not a warning.
+      expect(parseError(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
+         'Invalid faceoff figure "4-3 / 100%"',
       );
    });
 
@@ -337,9 +343,16 @@ describe('HTML faceoff comparison errors', () => {
       expect(warnings(html)).toContain('differs between the two sides');
    });
 
-   it('rejects an opponent who is not listed on the other team', () => {
+   it('warns about an opponent who is not listed on the other team', () => {
+      // Same number, so the player still maps, but the printed name differs.
       expect(
-         parseError(edit(MODERN, 'vs. 14 C ERIKSSON', 'vs. 15 C ERIKSSON')),
+         warnings(
+            edit(
+               MODERN,
+               'vs. 14 C ERIKSSON EK, JOEL',
+               'vs. 14 C ERIKSSON, JOEL',
+            ),
+         ),
       ).toContain("isn't listed");
    });
 

@@ -27,6 +27,14 @@ import {
    readReport,
    rows,
 } from './html.ts';
+import {
+   checkGameNumber,
+   checkRoster,
+   isPosition,
+   playerIdFor,
+   runParser,
+   sweaterNumber,
+} from './parser.ts';
 import type { ShiftRoster } from './shifts.ts';
 
 /** `C` captain or `A` alternate captain, as printed after the name. */
@@ -100,14 +108,6 @@ export interface PlayingRosterReport {
    };
 }
 
-const POSITIONS: readonly string[] = ['C', 'L', 'R', 'D', 'G'];
-
-function positive(value: unknown): value is number {
-   return (
-      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-   );
-}
-
 function isRosterTable(table: ReportNode): boolean {
    const header = rows(table)[0];
    return (
@@ -162,11 +162,9 @@ function printedPlayers(table: ReportNode): PrintedPlayer[] {
             );
          }
          const [number = '', position = '', printed = ''] = columns;
-         if (!/^\d{1,2}$/.test(number) || !POSITIONS.includes(position)) {
-            throw new ParseError(
-               `Invalid roster player ${number} ${position}`,
-            );
-         }
+         if (!isPosition(position))
+            throw new ParseError(`Invalid roster position ${position}`);
+         const sweater = sweaterNumber(number, 'the roster');
          const match = /^(.+?)(?: \(([CA])\))?$/.exec(printed);
          const name = match?.[1];
          if (!name) {
@@ -180,36 +178,13 @@ function printedPlayers(table: ReportNode): PrintedPlayer[] {
             );
          }
          return {
-            sweaterNumber: Number(number),
-            position: position as PositionCode,
+            sweaterNumber: sweater,
+            position,
             name,
             starter: bold,
             captaincy,
          };
       });
-}
-
-function playerId(
-   teamId: number,
-   sweaterNumber: number,
-   roster: ShiftRoster,
-): number {
-   const ids = new Set(
-      roster.rosterSpots
-         .filter(
-            (spot) =>
-               spot.teamId === teamId &&
-               spot.sweaterNumber === sweaterNumber,
-         )
-         .map((spot) => spot.playerId),
-   );
-   const [id] = ids;
-   if (ids.size !== 1 || !positive(id)) {
-      throw new ParseError(
-         `Unmapped or ambiguous sweater ${sweaterNumber} for team ${teamId}`,
-      );
-   }
-   return id;
 }
 
 function officials(text: string[]): RosterOfficial[] {
@@ -233,7 +208,7 @@ function readOfficials(root: ReportNode): PlayingRosterReport['officials'] {
    );
    const [table, ...others] = tables;
    if (!table || others.length)
-      throw new ParseError('Unsupported playing roster format (officials)');
+      throw new ParseError('Unsupported Playing Roster format (officials)');
    const officialRows = table.children
       .filter(
          (child): child is ReportNode =>
@@ -247,7 +222,7 @@ function readOfficials(root: ReportNode): PlayingRosterReport['officials'] {
       );
    };
    const unsupported = new ParseError(
-      'Unsupported playing roster format (officials)',
+      'Unsupported Playing Roster format (officials)',
    );
    const [first, second, third, fourth] = officialRows;
    if (officialRows.length === 4 && first?.length === 2) {
@@ -299,7 +274,7 @@ function team(
    roster: ShiftRoster,
 ): RosterTeam {
    const players = printedPlayers(dressed).map((player) => ({
-      playerId: playerId(id, player.sweaterNumber, roster),
+      playerId: playerIdFor(roster, id, player.sweaterNumber),
       ...player,
    }));
    if (!players.length)
@@ -330,30 +305,13 @@ export function parsePlayingRoster(
    html: string,
    roster: ShiftRoster,
 ): APIResult<PlayingRosterReport> {
-   try {
-      if (
-         roster.id !== gameId ||
-         !positive(roster.homeTeam?.id) ||
-         !positive(roster.awayTeam?.id) ||
-         roster.homeTeam.id === roster.awayTeam.id ||
-         !Array.isArray(roster.rosterSpots)
-      ) {
-         throw new ParseError('Invalid game-specific roster');
-      }
-      const root = readReport(html, 'playing roster');
+   return runParser('Playing Roster', (): PlayingRosterReport => {
+      checkRoster(roster, gameId);
+      const root = readReport(html, 'Playing Roster');
       if (!/<title>\s*Playing Roster\s*<\/title>/i.test(html))
-         throw new ParseError('Unsupported playing roster format (title)');
+         throw new ParseError('Unsupported Playing Roster format (title)');
 
-      // The printed game number guards against a report of another game.
-      const number = String(gameId % 10000).padStart(4, '0');
-      const printedNumber = descendants(root, 'td')
-         .map(nodeText)
-         .filter((text) => /^(?:Match\/)?Game \d{4}$/.test(text));
-      if (
-         printedNumber.length !== 1 ||
-         !printedNumber[0]?.endsWith(`Game ${number}`)
-      )
-         throw new ParseError(`Report is not for game ${gameId}`);
+      checkGameNumber(root, gameId, 'Playing Roster');
 
       const names = descendants(root, 'td')
          .filter((cell) =>
@@ -362,7 +320,7 @@ export function parsePlayingRoster(
          .map(nodeText);
       const [awayName, homeName, ...extraNames] = names;
       if (!awayName || !homeName || extraNames.length)
-         throw new ParseError('Unsupported playing roster format (teams)');
+         throw new ParseError('Unsupported Playing Roster format (teams)');
 
       const scratchRow = descendants(root, 'tr').find(
          (row) => attribute(row, 'id') === 'Scratches',
@@ -372,7 +330,7 @@ export function parsePlayingRoster(
       );
       if (!scratchRow || !coachRow)
          throw new ParseError(
-            'Unsupported playing roster format (sections)',
+            'Unsupported Playing Roster format (sections)',
          );
       // A team without scratches has a placeholder cell with no table
       const scratchCells = cells(scratchRow);
@@ -398,39 +356,28 @@ export function parsePlayingRoster(
          !awayCoach ||
          !homeCoach
       ) {
-         throw new ParseError('Unsupported playing roster format (tables)');
+         throw new ParseError('Unsupported Playing Roster format (tables)');
       }
       return {
-         success: true,
-         data: {
-            gameId,
-            source: 'html',
-            awayTeam: team(
-               roster.awayTeam.id,
-               awayName,
-               awayDressed,
-               awayScratched,
-               awayCoach,
-               roster,
-            ),
-            homeTeam: team(
-               roster.homeTeam.id,
-               homeName,
-               homeDressed,
-               homeScratched,
-               homeCoach,
-               roster,
-            ),
-            officials: readOfficials(root),
-         },
+         gameId,
+         source: 'html',
+         awayTeam: team(
+            roster.awayTeam.id,
+            awayName,
+            awayDressed,
+            awayScratched,
+            awayCoach,
+            roster,
+         ),
+         homeTeam: team(
+            roster.homeTeam.id,
+            homeName,
+            homeDressed,
+            homeScratched,
+            homeCoach,
+            roster,
+         ),
+         officials: readOfficials(root),
       };
-   } catch (error) {
-      if (error instanceof ParseError) return { success: false, error };
-      return {
-         success: false,
-         error: new ParseError('Unable to parse the playing roster', {
-            cause: error,
-         }),
-      };
-   }
+   });
 }

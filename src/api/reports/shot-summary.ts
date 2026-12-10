@@ -22,9 +22,19 @@ import {
    readReport,
    rows,
 } from './html.ts';
+import {
+   checkGameNumber,
+   checkRoster,
+   playerIdFor,
+   sweaterNumber,
+} from './parser.ts';
 import type { ReportStrength } from './play-by-play.ts';
 import type { ShiftRoster } from './shifts.ts';
-import { collectWarnings, inconsistent } from './warnings.ts';
+import {
+   consistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 /** Goals and shots on goal, from a printed `goals-shots` cell. A goal is also a shot. */
 export interface ShotCount {
@@ -93,18 +103,11 @@ export interface ShotSummaryTeam {
 }
 
 /** Shootout attempts are not in this report. */
-export interface ShotSummaryReport {
+export interface ShotSummaryReport extends ReportWarnings {
    gameId: number;
    source: 'html';
    awayTeam: ShotSummaryTeam;
    homeTeam: ShotSummaryTeam;
-   /**
-    * Figures the report prints that contradict each other (a total that
-    * isn't the sum of its rows, a percentage that doesn't match its
-    * counts), one message each. The data is as printed; empty when the
-    * report is consistent.
-    */
-   warnings: string[];
 }
 
 const SITUATIONS: readonly ShotSituation[] = [
@@ -131,12 +134,6 @@ const STRENGTH_OF: Record<ShotSituation, ReportStrength> = {
 };
 const STRENGTH_HEADER = ['Per', 'EV', 'PP', 'SH', 'TOT'];
 const SITUATION_HEADER = ['Per', ...SITUATIONS];
-
-function positive(value: unknown): value is number {
-   return (
-      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-   );
-}
 
 const zero = (): ShotCount => ({ goals: 0, shots: 0 });
 
@@ -209,11 +206,16 @@ function periodNumbers(labels: string[], where: string): number[] {
    });
 }
 
-function expectEqual(a: ShotCount, b: ShotCount, what: string): void {
-   if (!same(a, b))
-      inconsistent(
-         `${what} don't add up: ${a.goals}-${a.shots} vs ${b.goals}-${b.shots}`,
-      );
+/** Records a warning unless `sum` equals the printed `total`. */
+function consistentSum(
+   sum: ShotCount,
+   total: ShotCount,
+   what: string,
+): void {
+   consistent(
+      same(sum, total),
+      `${what} don't add up: ${sum.goals}-${sum.shots} vs ${total.goals}-${total.shots}`,
+   );
 }
 
 /** Per-strength columns with `total` checked against their sum. */
@@ -221,7 +223,7 @@ function byStrength(
    values: Record<'EV' | 'PP' | 'SH' | 'TOT', ShotCount>,
    where: string,
 ): ShotsByStrength {
-   expectEqual(
+   consistentSum(
       sum([values.EV, values.PP, values.SH]),
       values.TOT,
       `Strengths in ${where}`,
@@ -240,7 +242,7 @@ function teamCounts(
    where: string,
 ): TeamShotCounts {
    for (const key of ['EV', 'PP', 'SH'] as const) {
-      expectEqual(
+      consistentSum(
          sum(
             SITUATIONS.filter((s) => STRENGTH_OF[s] === key).map(
                (s) => situation[s],
@@ -254,13 +256,13 @@ function teamCounts(
 }
 
 /** The per-period rows must sum to the TOT row, column by column. */
-function expectPeriodsSum<K extends string>(
+function consistentPeriods<K extends string>(
    periods: Row<K>[],
    total: Record<K, ShotCount>,
    where: string,
 ): void {
    for (const key of Object.keys(total) as K[]) {
-      expectEqual(
+      consistentSum(
          sum(periods.map((p) => p.values[key])),
          total[key],
          `Periods in ${where} (${key})`,
@@ -280,8 +282,8 @@ function teamSummary(
       where,
    );
    const d = grid<ShotSituation>(situation, SITUATION_HEADER, where);
-   expectPeriodsSum(s.periods, s.total, where);
-   expectPeriodsSum(d.periods, d.total, where);
+   consistentPeriods(s.periods, s.total, where);
+   consistentPeriods(d.periods, d.total, where);
    const numbers = periodNumbers(
       s.periods.map((p) => p.label),
       where,
@@ -343,21 +345,8 @@ function playerSummary(
       g.periods.map((p) => p.label),
       where,
    );
-   const sweaterNumber = Number(number);
-   const ids = new Set(
-      roster.rosterSpots
-         .filter(
-            (spot) =>
-               spot.teamId === teamId &&
-               spot.sweaterNumber === sweaterNumber,
-         )
-         .map((spot) => spot.playerId),
-   );
-   const [playerId] = ids;
-   if (ids.size !== 1 || !positive(playerId))
-      throw new ParseError(
-         `Unmapped or ambiguous sweater ${number} for team ${teamId}`,
-      );
+   const sweater = sweaterNumber(number, where);
+   const playerId = playerIdFor(roster, teamId, sweater);
    const periods = numbers.map((period, i) => ({
       period,
       ...byStrength(
@@ -378,10 +367,10 @@ function playerSummary(
       SH: sum(periods.map((p) => p.SH)),
       total: sum(periods.map((p) => p.total)),
    };
-   expectEqual(total.total, g.total.TOT, `Periods in ${where}`);
+   consistentSum(total.total, g.total.TOT, `Periods in ${where}`);
    return {
       playerId,
-      sweaterNumber,
+      sweaterNumber: sweater,
       firstName,
       lastName,
       periods,
@@ -431,7 +420,7 @@ function readSummary(
    ]) {
       if (texts.filter((t) => heading.test(t)).length !== 1)
          throw new ParseError(
-            'Unsupported shot summary format (no team and player summaries)',
+            'Unsupported Shot Summary format (no team and player summaries)',
          );
    }
    // The tables that hold the data have no tables inside them.
@@ -444,7 +433,7 @@ function readSummary(
    const [awayName = '', homeName = ''] = tables[names]?.[0] ?? [];
    if (names < 0 || awayName === homeName)
       throw new ParseError(
-         'Unsupported shot summary format (no team tables)',
+         'Unsupported Shot Summary format (no team tables)',
       );
    teamHeaderCell(root, awayName, 'Away');
    teamHeaderCell(root, homeName, 'Home');
@@ -493,7 +482,7 @@ function readSummary(
          throw new ParseError(`A player is listed twice for ${name}`);
       for (const [i, period] of periods.entries()) {
          for (const key of ['EV', 'PP', 'SH', 'total'] as const) {
-            expectEqual(
+            consistentSum(
                sum(players.map((p) => p.periods[i]?.[key] ?? zero())),
                period[key],
                `${where}, period ${period.period} (${key})`,
@@ -512,37 +501,17 @@ function readShotSummary(
    gameId: number,
    html: string,
    roster: ShiftRoster,
-): APIResult<Omit<ShotSummaryReport, 'warnings'>> {
-   try {
-      if (
-         roster.id !== gameId ||
-         !positive(roster.homeTeam?.id) ||
-         !positive(roster.awayTeam?.id) ||
-         roster.homeTeam.id === roster.awayTeam.id ||
-         !Array.isArray(roster.rosterSpots)
-      ) {
-         throw new ParseError('Invalid game-specific roster');
-      }
-      const root = readReport(html, 'shot summary');
-      const { away, home } = readSummary(
-         root,
-         roster.awayTeam.id,
-         roster.homeTeam.id,
-         roster,
-      );
-      return {
-         success: true,
-         data: { gameId, source: 'html', awayTeam: away, homeTeam: home },
-      };
-   } catch (error) {
-      if (error instanceof ParseError) return { success: false, error };
-      return {
-         success: false,
-         error: new ParseError('Unable to parse the shot summary report', {
-            cause: error,
-         }),
-      };
-   }
+): Omit<ShotSummaryReport, 'warnings'> {
+   checkRoster(roster, gameId);
+   const root = readReport(html, 'Shot Summary');
+   checkGameNumber(root, gameId, 'Shot Summary');
+   const { away, home } = readSummary(
+      root,
+      roster.awayTeam.id,
+      roster.homeTeam.id,
+      roster,
+   );
+   return { gameId, source: 'html', awayTeam: away, homeTeam: home };
 }
 
 export function parseShotSummary(
@@ -550,10 +519,7 @@ export function parseShotSummary(
    html: string,
    roster: ShiftRoster,
 ): APIResult<ShotSummaryReport> {
-   const { value, warnings } = collectWarnings(() =>
+   return runCheckedParser('Shot Summary', () =>
       readShotSummary(gameId, html, roster),
    );
-   return value.success
-      ? { success: true, data: { ...value.data, warnings } }
-      : value;
 }

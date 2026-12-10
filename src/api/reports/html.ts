@@ -70,6 +70,18 @@ export function cells(row: ReportNode): ReportNode[] {
    );
 }
 
+/** Whether a row's cell texts are exactly `expected`. */
+export function sameCells(
+   actual: readonly string[] | undefined,
+   expected: readonly string[],
+): boolean {
+   return (
+      !!actual &&
+      actual.length === expected.length &&
+      actual.every((value, index) => value === expected[index])
+   );
+}
+
 export function rows(table: ReportNode): string[][] {
    return table.children
       .filter(
@@ -83,10 +95,7 @@ export function rows(table: ReportNode): string[][] {
  * Other tags are transparent; table boundaries are never matched with regex.
  * `label` names the report in error messages.
  */
-export function readReport(
-   html: string,
-   label = 'Game Summary',
-): ReportNode {
+export function readReport(html: string, label: string): ReportNode {
    if (!/<\/html\s*>/i.test(html))
       throw new ParseError(`Incomplete ${label} HTML`);
    const root: ReportNode = { tag: 'root', attributes: '', children: [] };

@@ -20,6 +20,15 @@ import {
    readReport,
    rows,
 } from './html.ts';
+import {
+   checkGameNumber,
+   checkRoster,
+   isPosition,
+   playerIdFor,
+   positive,
+   runParser,
+   sweaterNumber,
+} from './parser.ts';
 import type { ShiftRoster } from './shifts.ts';
 
 /**
@@ -101,14 +110,14 @@ export interface PlayByPlayReport {
    events: ReportEvent[];
 }
 
-const STRENGTHS: readonly string[] = ['EV', 'PP', 'SH'];
-const POSITIONS: readonly string[] = ['C', 'L', 'R', 'D', 'G'];
+const STRENGTHS: readonly ReportStrength[] = ['EV', 'PP', 'SH'];
 
-function positive(value: unknown): value is number {
-   return (
-      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-   );
+function isStrength(value: string): value is ReportStrength {
+   return STRENGTHS.some((strength) => strength === value);
 }
+/** Columns of an event row: the on-ice cells come after the six event cells. */
+const AWAY_ON_ICE = 6;
+const HOME_ON_ICE = 7;
 
 /** `M:SS` or `MM:SS` to `MM:SS` */
 function clock(value: string, event: number): string {
@@ -119,7 +128,7 @@ function clock(value: string, event: number): string {
 }
 
 /** The on-ice cell: one nested two-row table (number, position) per player. */
-function onIce(
+function readOnIce(
    cell: ReportNode,
    teamId: number,
    roster: ShiftRoster,
@@ -144,36 +153,20 @@ function onIce(
    if (nodeText(cell) !== printed)
       throw new ParseError(`Unreadable on-ice cell on event ${event}`);
    return players.map(({ number, position }) => {
-      if (!/^\d{1,2}$/.test(number) || !POSITIONS.includes(position)) {
+      if (!isPosition(position))
          throw new ParseError(
-            `Invalid on-ice player ${number} ${position} on event ${event}`,
+            `Invalid on-ice position ${position} on event ${event}`,
          );
-      }
-      const sweaterNumber = Number(number);
-      const ids = new Set(
-         roster.rosterSpots
-            .filter(
-               (spot) =>
-                  spot.teamId === teamId &&
-                  spot.sweaterNumber === sweaterNumber,
-            )
-            .map((spot) => spot.playerId),
-      );
-      const [playerId] = ids;
-      if (ids.size !== 1 || !positive(playerId)) {
-         throw new ParseError(
-            `Unmapped or ambiguous sweater ${number} for team ${teamId}`,
-         );
-      }
+      const sweater = sweaterNumber(number, `event ${event}`);
       return {
-         playerId,
-         sweaterNumber,
-         position: position as PositionCode,
+         playerId: playerIdFor(roster, teamId, sweater),
+         sweaterNumber: sweater,
+         position,
       };
    });
 }
 
-function event(
+function readEvent(
    row: ReportNode,
    awayId: number,
    homeId: number,
@@ -184,60 +177,66 @@ function event(
       throw new ParseError(
          `Play-by-play event row has ${columns.length} cells, expected 8`,
       );
-   const [number, per, str, time, type, description] = columns
-      .slice(0, 6)
-      .map(nodeText);
-   const eventNumber = Number(number);
-   if (!positive(eventNumber) || !/^\d+$/.test(number ?? ''))
-      throw new ParseError(`Invalid event number: ${number}`);
-   const period = Number(per);
-   if (!positive(period) || !/^\d+$/.test(per ?? ''))
-      throw new ParseError(`Invalid period ${per} on event ${number}`);
-   if (str && !STRENGTHS.includes(str))
-      throw new ParseError(`Invalid strength ${str} on event ${number}`);
+   const [printedNumber, printedPeriod, strength, time, type, description] =
+      columns.slice(0, 6).map(nodeText);
+   const eventNumber = Number(printedNumber);
+   if (!positive(eventNumber) || !/^\d+$/.test(printedNumber ?? ''))
+      throw new ParseError(`Invalid event number: ${printedNumber}`);
+   const period = Number(printedPeriod);
+   if (!positive(period) || !/^\d+$/.test(printedPeriod ?? ''))
+      throw new ParseError(
+         `Invalid period ${printedPeriod} on event ${eventNumber}`,
+      );
+   if (strength && !isStrength(strength))
+      throw new ParseError(
+         `Invalid strength ${strength} on event ${eventNumber}`,
+      );
    const times = (time ?? '').split(' ');
    if (times.length !== 2)
-      throw new ParseError(`Invalid time ${time} on event ${number}`);
+      throw new ParseError(`Invalid time ${time} on event ${eventNumber}`);
    if (!type || !/^[A-Z]+$/.test(type))
-      throw new ParseError(`Invalid event type ${type} on event ${number}`);
-   const away = columns[6],
-      home = columns[7];
+      throw new ParseError(
+         `Invalid event type ${type} on event ${eventNumber}`,
+      );
+   const away = columns[AWAY_ON_ICE],
+      home = columns[HOME_ON_ICE];
    if (!away || !home)
-      throw new ParseError(`Missing on-ice cells on event ${number}`);
+      throw new ParseError(`Missing on-ice cells on event ${eventNumber}`);
    return {
       eventNumber,
       period,
-      strength: str ? (str as ReportStrength) : null,
+      strength: strength && isStrength(strength) ? strength : null,
       elapsed: clock(times[0] ?? '', eventNumber),
       remaining: clock(times[1] ?? '', eventNumber),
       type,
       description: description ?? '',
       onIce: {
-         away: onIce(away, awayId, roster, eventNumber),
-         home: onIce(home, homeId, roster, eventNumber),
+         away: readOnIce(away, awayId, roster, eventNumber),
+         home: readOnIce(home, homeId, roster, eventNumber),
       },
    };
 }
 
 /** `EDM On Ice` / `N.J On Ice` headings: away first, then home. */
 function teamHeadings(root: ReportNode): [string, string] {
-   const headings = new Set<string>();
+   // The heading row repeats on every page; it must name the same teams.
+   const headings: [string, string][] = [];
    for (const row of descendants(root, 'tr')) {
       const columns = cells(row).map(nodeText);
       if (columns.length !== 8 || columns[0] !== '#') continue;
-      const away = /^(\S+) On Ice$/.exec(columns[6] ?? '')?.[1];
-      const home = /^(\S+) On Ice$/.exec(columns[7] ?? '')?.[1];
+      const away = /^(\S+) On Ice$/.exec(columns[AWAY_ON_ICE] ?? '')?.[1];
+      const home = /^(\S+) On Ice$/.exec(columns[HOME_ON_ICE] ?? '')?.[1];
       if (!away || !home)
-         throw new ParseError('Unreadable play-by-play column headings');
-      headings.add(`${away} ${home}`);
+         throw new ParseError('Unreadable Play-by-Play column headings');
+      if (!headings.some(([a, h]) => a === away && h === home))
+         headings.push([away, home]);
    }
    const [only, ...others] = headings;
    if (!only || others.length)
       throw new ParseError(
-         'Unsupported play-by-play report format (no event table)',
+         'Unsupported Play-by-Play format (no event table)',
       );
-   const [away, home] = only.split(' ');
-   return [away ?? '', home ?? ''];
+   return only;
 }
 
 export function parsePlayByPlay(
@@ -245,45 +244,27 @@ export function parsePlayByPlay(
    html: string,
    roster: ShiftRoster,
 ): APIResult<PlayByPlayReport> {
-   try {
-      if (
-         roster.id !== gameId ||
-         !positive(roster.homeTeam?.id) ||
-         !positive(roster.awayTeam?.id) ||
-         roster.homeTeam.id === roster.awayTeam.id ||
-         !Array.isArray(roster.rosterSpots)
-      ) {
-         throw new ParseError('Invalid game-specific roster');
-      }
-      const root = readReport(html, 'play-by-play');
+   return runParser('Play-by-Play', (): PlayByPlayReport => {
+      checkRoster(roster, gameId);
+      const root = readReport(html, 'Play-by-Play');
+      checkGameNumber(root, gameId, 'Play-by-Play');
       const [away, home] = teamHeadings(root);
       const events = descendants(root, 'tr')
          .filter((row) =>
             /\b(evenColor|oddColor)\b/.test(attribute(row, 'class') ?? ''),
          )
          .map((row) =>
-            event(row, roster.awayTeam.id, roster.homeTeam.id, roster),
+            readEvent(row, roster.awayTeam.id, roster.homeTeam.id, roster),
          );
       if (!events.length)
-         throw new ParseError('Play-by-play report contains no events');
+         throw new ParseError('Play-by-Play report contains no events');
       return {
-         success: true,
-         data: {
-            gameId,
-            source: 'html',
-            awayTeam: { id: roster.awayTeam.id, abbrev: away },
-            homeTeam: { id: roster.homeTeam.id, abbrev: home },
-            total: events.length,
-            events,
-         },
+         gameId,
+         source: 'html',
+         awayTeam: { id: roster.awayTeam.id, abbrev: away },
+         homeTeam: { id: roster.homeTeam.id, abbrev: home },
+         total: events.length,
+         events,
       };
-   } catch (error) {
-      if (error instanceof ParseError) return { success: false, error };
-      return {
-         success: false,
-         error: new ParseError('Unable to parse the play-by-play report', {
-            cause: error,
-         }),
-      };
-   }
+   });
 }

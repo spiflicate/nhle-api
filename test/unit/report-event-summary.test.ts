@@ -347,6 +347,18 @@ describe('HTML event summary errors', () => {
       expect(warnings(html)).toContain("Strength totals don't add up");
    });
 
+   it('warns about a faceoff summary percentage that does not match', () => {
+      const html = change(
+         MODERN,
+         'FACE-OFF SUMMARY',
+         '>22-46/48%<',
+         '>22-46/49%<',
+      );
+      expect(warnings(html)).toContain(
+         "Percentage 49% doesn't match 22-46 in the faceoff summary",
+      );
+   });
+
    it('fails on an unmapped sweater number', () => {
       const roster: ShiftRoster = {
          ...MODERN_ROSTER,

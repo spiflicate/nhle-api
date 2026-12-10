@@ -218,9 +218,16 @@ describe('HTML play-by-play parsing', () => {
       });
    });
 
+   it('fails on a report printed for another game', () => {
+      // The header repeats on every page; one wrong page is enough.
+      expect(
+         parseError(MODERN.replace('Game 0494', 'Game 0495')),
+      ).toContain('Play-by-Play report is not for game 2026020494');
+   });
+
    it('fails on a truncated report', () => {
       expect(parseError(MODERN.slice(0, MODERN.length / 2))).toContain(
-         'Incomplete play-by-play HTML',
+         'Incomplete Play-by-Play HTML',
       );
    });
 

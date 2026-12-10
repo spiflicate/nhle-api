@@ -302,9 +302,15 @@ describe('HTML shot summary parsing', () => {
       expect(report.awayTeam.players.length).toBeGreaterThan(0);
    });
 
+   it('fails on a report printed for another game', () => {
+      expect(
+         parseError(MODERN.replaceAll('Game 0494', 'Game 0495')),
+      ).toContain('Shot Summary report is not for game 2026020494');
+   });
+
    it('fails on a truncated report', () => {
       expect(parseError(MODERN.slice(0, MODERN.length / 2))).toContain(
-         'Incomplete shot summary HTML',
+         'Incomplete Shot Summary HTML',
       );
    });
 

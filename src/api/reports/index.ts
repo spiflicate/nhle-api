@@ -65,14 +65,13 @@ export type {
 export type {
    FaceoffByState,
    FaceoffPeriodRow,
-   FaceoffRecord,
    FaceoffStrengthLabel,
    FaceoffStrengthRow,
    FaceoffSummaryPlayer,
    FaceoffSummaryReport,
    FaceoffSummaryTeam,
-   FaceoffZones,
 } from './faceoff-summary.ts';
+export type { FaceoffRecord, FaceoffZones } from './faceoffs.ts';
 export type { GameTimes, ReportTime } from './parse.ts';
 export type {
    PlayByPlayReport,

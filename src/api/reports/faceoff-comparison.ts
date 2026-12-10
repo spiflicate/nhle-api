@@ -3,9 +3,9 @@
  * faceoff, how he did against each opposing player, by zone.
  *
  * Read from 2007-08 on. The 2005-06 and 2006-07 reports use other markup
- * and give a ParseError. Sweater numbers are joined to NHL player IDs with the game's
- * JSON roster, as `reports.shifts` does; an unmapped or ambiguous number
- * is a ParseError, never a guess.
+ * and give a ParseError. Sweater numbers are joined to NHL player IDs with
+ * the game's JSON roster, as `reports.shifts` does; an unmapped or
+ * ambiguous number is a ParseError, never a guess.
  *
  * The report prints each pairing from both players' side. Both are read
  * and checked against each other (a player's offensive-zone faceoff is
@@ -17,7 +17,13 @@
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { PositionCode } from '#/types/index.ts';
-import type { FaceoffRecord, FaceoffZones } from './faceoff-summary.ts';
+import {
+   addZones,
+   type FaceoffZones,
+   faceoffZones,
+   mirrorZones,
+   sameZones,
+} from './faceoffs.ts';
 import {
    attribute,
    cells,
@@ -26,8 +32,19 @@ import {
    type ReportNode,
    readReport,
 } from './html.ts';
+import {
+   checkGameNumber,
+   checkRoster,
+   isPosition,
+   playerIdFor,
+   sweaterNumber,
+} from './parser.ts';
 import type { ShiftRoster } from './shifts.ts';
-import { collectWarnings, inconsistent } from './warnings.ts';
+import {
+   inconsistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 /** A player as the report lists him. */
 export interface FaceoffComparisonPlayer {
@@ -65,113 +82,19 @@ export interface FaceoffComparisonTeam {
    pairings: FaceoffPairing[];
 }
 
-export interface FaceoffComparisonReport {
+export interface FaceoffComparisonReport extends ReportWarnings {
    gameId: number;
    source: 'html';
    awayTeam: FaceoffComparisonTeam;
    homeTeam: FaceoffComparisonTeam;
-   /**
-    * Figures the report prints that contradict each other (a total that
-    * isn't the sum of its rows, a percentage that doesn't match its
-    * counts), one message each. The data is as printed; empty when the
-    * report is consistent.
-    */
-   warnings: string[];
 }
 
-const POSITIONS: readonly string[] = ['C', 'L', 'R', 'D', 'G'];
-
-function positive(value: unknown): value is number {
-   return (
-      typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-   );
-}
-
-/** `3-5 / 60%`, or blank for none. */
-function count(text: string, where: string): FaceoffRecord {
-   if (text === '') return { won: 0, lost: 0, total: 0 };
-   const match = /^(\d+)-(\d+) \/ (\d+)%$/.exec(text);
-   if (!match)
-      throw new ParseError(`Invalid faceoff count "${text}" ${where}`);
-   const won = Number(match[1]);
-   const total = Number(match[2]);
-   if (
-      !Number.isSafeInteger(total) ||
-      total < 1 ||
-      won > total ||
-      Number(match[3]) !== Math.round((won / total) * 100)
-   ) {
-      inconsistent(`Inconsistent faceoff count "${text}" ${where}`);
-   }
-   return { won, lost: total - won, total };
-}
-
-function add(a: FaceoffRecord, b: FaceoffRecord): FaceoffRecord {
-   return {
-      won: a.won + b.won,
-      lost: a.lost + b.lost,
-      total: a.total + b.total,
-   };
-}
-
-function same(a: FaceoffRecord, b: FaceoffRecord): boolean {
-   return a.won === b.won && a.lost === b.lost && a.total === b.total;
-}
+/** A printed faceoff cell: `won-total / percent`. */
+const FIGURE = /^(\d{1,3})-(\d{1,3}) \/ (\d{1,3})%$/;
 
 /** The four count cells: Off., Def., Neu., TOT. */
 function zones(columns: ReportNode[], where: string): FaceoffZones {
-   if (columns.length !== 4)
-      throw new ParseError(`Unreadable faceoff cells ${where}`);
-   const [offensive, defensive, neutral, total] = columns.map((cell, i) =>
-      count(nodeText(cell), `${where} (column ${i + 1})`),
-   );
-   if (!offensive || !defensive || !neutral || !total)
-      throw new ParseError(`Unreadable faceoff cells ${where}`);
-   const sum = add(add(offensive, defensive), neutral);
-   if (!same(sum, total))
-      inconsistent(`Zone counts don't add up to TOT ${where}`);
-   return { offensive, defensive, neutral, total };
-}
-
-function sumZones(list: FaceoffZones[]): FaceoffZones {
-   const empty = (): FaceoffRecord => ({ won: 0, lost: 0, total: 0 });
-   const out: FaceoffZones = {
-      offensive: empty(),
-      defensive: empty(),
-      neutral: empty(),
-      total: empty(),
-   };
-   for (const z of list) {
-      out.offensive = add(out.offensive, z.offensive);
-      out.defensive = add(out.defensive, z.defensive);
-      out.neutral = add(out.neutral, z.neutral);
-      out.total = add(out.total, z.total);
-   }
-   return out;
-}
-
-function sameZones(a: FaceoffZones, b: FaceoffZones): boolean {
-   return (
-      same(a.offensive, b.offensive) &&
-      same(a.defensive, b.defensive) &&
-      same(a.neutral, b.neutral) &&
-      same(a.total, b.total)
-   );
-}
-
-/** The same faceoffs seen from the opponent: won and lost swap, zones mirror. */
-function mirror(z: FaceoffZones): FaceoffZones {
-   const flip = (c: FaceoffRecord): FaceoffRecord => ({
-      won: c.lost,
-      lost: c.won,
-      total: c.total,
-   });
-   return {
-      offensive: flip(z.defensive),
-      defensive: flip(z.offensive),
-      neutral: flip(z.neutral),
-      total: flip(z.total),
-   };
+   return faceoffZones(columns.map(nodeText), FIGURE, where);
 }
 
 interface PrintedPlayer {
@@ -196,15 +119,11 @@ function printedPlayer(
    name: string,
    where: string,
 ): PrintedPlayer {
-   if (!/^\d{1,2}$/.test(number) || !POSITIONS.includes(position) || !name)
+   if (!isPosition(position) || !name)
       throw new ParseError(
-         `Invalid player "${number} ${position} ${name}" ${where}`,
+         `Invalid player "${number} ${position} ${name}" in ${where}`,
       );
-   return {
-      sweaterNumber: Number(number),
-      position: position as PositionCode,
-      name,
-   };
+   return { sweaterNumber: sweaterNumber(number, where), position, name };
 }
 
 /** A team's table: heading row, column row, then player, `vs.` and spacer rows. */
@@ -221,7 +140,9 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
       heading[1] !== 'Zone' ||
       columns.join('|') !== '#|Pos|Player|Off.|Def.|Neu.|TOT'
    ) {
-      throw new ParseError(`Unsupported faceoff table headings (${label})`);
+      throw new ParseError(
+         `Unsupported Faceoff Comparison format (${label} table headings)`,
+      );
    }
    const team: PrintedTeam = {
       name: heading[0],
@@ -234,7 +155,7 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
       const last = team.players[team.players.length - 1];
       if (!current || !last) return;
       const mine = team.pairings.filter((p) => p.player === current);
-      if (!sameZones(sumZones(mine.map((p) => p.zones)), last.zones)) {
+      if (!sameZones(addZones(mine.map((p) => p.zones)), last.zones)) {
          inconsistent(
             `Pairings don't add up to the player's total (${label} #${current.sweaterNumber})`,
          );
@@ -243,7 +164,7 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
    for (const row of body.slice(2)) {
       const columnsOfRow = cells(row);
       const first = columnsOfRow[0];
-      const where = `(${label} row)`;
+      const where = `the ${label} table`;
       if (columnsOfRow.length === 1 && first && nodeText(first) === '')
          continue; // spacer
       if (
@@ -272,7 +193,7 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
             player,
             zones: zones(
                columnsOfRow.slice(3),
-               `for #${player.sweaterNumber} (${label})`,
+               `${label} #${player.sweaterNumber}`,
             ),
          });
          continue;
@@ -281,7 +202,7 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
          const [blank, versus] = columnsOfRow.slice(0, 2).map(nodeText);
          const match = /^vs\. (\d{1,2}) (\S+) (\S.*)$/.exec(versus ?? '');
          if (blank !== '' || !match)
-            throw new ParseError(`Unreadable faceoff row ${where}`);
+            throw new ParseError(`Unreadable faceoff row in ${where}`);
          const opponent = printedPlayer(
             match[1] ?? '',
             match[2] ?? '',
@@ -298,12 +219,12 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
             opponent,
             zones: zones(
                columnsOfRow.slice(2),
-               `for #${current.sweaterNumber} vs #${opponent.sweaterNumber} (${label})`,
+               `${label} #${current.sweaterNumber} vs #${opponent.sweaterNumber}`,
             ),
          });
          continue;
       }
-      throw new ParseError(`Unreadable faceoff row ${where}`);
+      throw new ParseError(`Unreadable faceoff row in ${where}`);
    }
    close();
    if (!team.players.length)
@@ -311,27 +232,15 @@ function readTeam(table: ReportNode, label: string): PrintedTeam {
    return team;
 }
 
-function mapPlayer(
+function withPlayerId(
    printed: PrintedPlayer,
    teamId: number,
    roster: ShiftRoster,
 ): FaceoffComparisonPlayer {
-   const ids = new Set(
-      roster.rosterSpots
-         .filter(
-            (spot) =>
-               spot.teamId === teamId &&
-               spot.sweaterNumber === printed.sweaterNumber,
-         )
-         .map((spot) => spot.playerId),
-   );
-   const [playerId] = ids;
-   if (ids.size !== 1 || !positive(playerId)) {
-      throw new ParseError(
-         `Unmapped or ambiguous sweater ${printed.sweaterNumber} for team ${teamId}`,
-      );
-   }
-   return { playerId, ...printed };
+   return {
+      playerId: playerIdFor(roster, teamId, printed.sweaterNumber),
+      ...printed,
+   };
 }
 
 function samePlayer(a: PrintedPlayer, b: PrintedPlayer): boolean {
@@ -357,7 +266,7 @@ function crossCheck(away: PrintedTeam, home: PrintedTeam): void {
             !opponentLine ||
             !samePlayer(opponentLine.player, pairing.opponent)
          )
-            throw new ParseError(
+            inconsistent(
                `Opponent #${pairing.opponent.sweaterNumber} of #${pairing.player.sweaterNumber} isn't listed on the other team`,
             );
          const back = theirs.pairings.find(
@@ -366,10 +275,10 @@ function crossCheck(away: PrintedTeam, home: PrintedTeam): void {
                p.opponent.sweaterNumber === pairing.player.sweaterNumber,
          );
          if (!back)
-            throw new ParseError(
+            inconsistent(
                `Pairing #${pairing.player.sweaterNumber} vs #${pairing.opponent.sweaterNumber} is missing from the other side`,
             );
-         if (!sameZones(back.zones, mirror(pairing.zones)))
+         else if (!sameZones(back.zones, mirrorZones(pairing.zones)))
             inconsistent(
                `Pairing #${pairing.player.sweaterNumber} vs #${pairing.opponent.sweaterNumber} differs between the two sides`,
             );
@@ -389,7 +298,7 @@ function build(
    ): FaceoffComparisonPlayer => {
       const known = players.get(p);
       if (known) return known;
-      const mapped = mapPlayer(p, id, roster);
+      const mapped = withPlayerId(p, id, roster);
       players.set(p, mapped);
       return mapped;
    };
@@ -402,7 +311,7 @@ function build(
       })),
       pairings: printed.pairings.map((pairing) => ({
          player: player(pairing.player, teamId),
-         opponent: mapPlayer(
+         opponent: withPlayerId(
             pairing.opponent,
             teamId === roster.awayTeam.id
                ? roster.homeTeam.id
@@ -418,84 +327,51 @@ function readFaceoffComparison(
    gameId: number,
    html: string,
    roster: ShiftRoster,
-): APIResult<Omit<FaceoffComparisonReport, 'warnings'>> {
-   try {
-      if (
-         roster.id !== gameId ||
-         !positive(roster.homeTeam?.id) ||
-         !positive(roster.awayTeam?.id) ||
-         roster.homeTeam.id === roster.awayTeam.id ||
-         !Array.isArray(roster.rosterSpots)
-      ) {
-         throw new ParseError('Invalid game-specific roster');
-      }
-      const root = readReport(html, 'faceoff comparison');
-      if (
-         !nodeText(root).includes(
-            'Faceoffs Won - Faceoffs Total / Percentage',
+): Omit<FaceoffComparisonReport, 'warnings'> {
+   checkRoster(roster, gameId);
+   const root = readReport(html, 'Faceoff Comparison');
+   checkGameNumber(root, gameId, 'Faceoff Comparison');
+   if (
+      !nodeText(root).includes('Faceoffs Won - Faceoffs Total / Percentage')
+   )
+      throw new ParseError('Unsupported Faceoff Comparison format');
+   const tables = descendants(root, 'table');
+   const teamTables = tables.filter((table) => {
+      const first = table.children.find(
+         (child): child is ReportNode =>
+            typeof child !== 'string' && child.tag === 'tr',
+      );
+      return (
+         !!first &&
+         cells(first).some((cell) =>
+            /\bteamHeading\b/.test(attribute(cell, 'class') ?? ''),
          )
-      )
+      );
+   });
+   const [awayTable, homeTable, ...extra] = teamTables;
+   if (!awayTable || !homeTable || extra.length)
+      throw new ParseError(
+         'Unsupported Faceoff Comparison format (expected two team tables)',
+      );
+   const away = readTeam(awayTable, 'away');
+   const home = readTeam(homeTable, 'home');
+   for (const [id, team] of [
+      ['Visitor', away],
+      ['Home', home],
+   ] as const) {
+      const header = tables.find((t) => attribute(t, 'id') === id);
+      if (!header || !nodeText(header).includes(team.name))
          throw new ParseError(
-            'Unsupported faceoff comparison report format',
+            `Team ${team.name} doesn't match the report header`,
          );
-      const tables = descendants(root, 'table');
-      const info = tables.find((t) => attribute(t, 'id') === 'GameInfo');
-      const printedGame = /\bGame (\d{4})\b/.exec(
-         info ? nodeText(info) : '',
-      )?.[1];
-      if (printedGame !== String(gameId % 10000).padStart(4, '0'))
-         throw new ParseError(
-            `Faceoff comparison report is for game ${printedGame}, not ${gameId}`,
-         );
-      const teamTables = tables.filter((table) => {
-         const first = table.children.find(
-            (child): child is ReportNode =>
-               typeof child !== 'string' && child.tag === 'tr',
-         );
-         return (
-            !!first &&
-            cells(first).some((cell) =>
-               /\bteamHeading\b/.test(attribute(cell, 'class') ?? ''),
-            )
-         );
-      });
-      const [awayTable, homeTable, ...extra] = teamTables;
-      if (!awayTable || !homeTable || extra.length)
-         throw new ParseError(
-            'Unsupported faceoff comparison report format (expected two team tables)',
-         );
-      const away = readTeam(awayTable, 'away');
-      const home = readTeam(homeTable, 'home');
-      for (const [id, team] of [
-         ['Visitor', away],
-         ['Home', home],
-      ] as const) {
-         const header = tables.find((t) => attribute(t, 'id') === id);
-         if (!header || !nodeText(header).includes(team.name))
-            throw new ParseError(
-               `Team ${team.name} doesn't match the report header`,
-            );
-      }
-      crossCheck(away, home);
-      return {
-         success: true,
-         data: {
-            gameId,
-            source: 'html',
-            awayTeam: build(away, roster.awayTeam.id, roster),
-            homeTeam: build(home, roster.homeTeam.id, roster),
-         },
-      };
-   } catch (error) {
-      if (error instanceof ParseError) return { success: false, error };
-      return {
-         success: false,
-         error: new ParseError(
-            'Unable to parse the faceoff comparison report',
-            { cause: error },
-         ),
-      };
    }
+   crossCheck(away, home);
+   return {
+      gameId,
+      source: 'html',
+      awayTeam: build(away, roster.awayTeam.id, roster),
+      homeTeam: build(home, roster.homeTeam.id, roster),
+   };
 }
 
 export function parseFaceoffComparison(
@@ -503,10 +379,7 @@ export function parseFaceoffComparison(
    html: string,
    roster: ShiftRoster,
 ): APIResult<FaceoffComparisonReport> {
-   const { value, warnings } = collectWarnings(() =>
+   return runCheckedParser('Faceoff Comparison', () =>
       readFaceoffComparison(gameId, html, roster),
    );
-   return value.success
-      ? { success: true, data: { ...value.data, warnings } }
-      : value;
 }

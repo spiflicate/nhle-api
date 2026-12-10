@@ -265,9 +265,9 @@ describe('HTML faceoff summary failures', () => {
          parseError(
             '<html><body><table><tr><td>Hello</td></tr></table></body></html>',
          ),
-      ).toContain('no team tables');
+      ).toContain('Unsupported Faceoff Summary format');
       expect(parseError(edit(MODERN, '>Per<', '>Period<'))).toContain(
-         'Unsupported faceoff summary format',
+         'Unsupported Faceoff Summary format',
       );
    });
 
@@ -282,7 +282,7 @@ describe('HTML faceoff summary failures', () => {
 
    it('warns when a printed percentage is wrong', () => {
       expect(warnings(edit(MODERN, '3-11/27%', '3-11/28%'))).toContain(
-         'does not match',
+         "doesn't match",
       );
    });
 
@@ -373,7 +373,9 @@ describe('HTML faceoff summary failures', () => {
          }),
       ).toBe('Invalid game-specific roster');
       // The right game's roster, but the other game's report
-      expect(parseError(LEGACY, MODERN_ROSTER)).toContain('sweater');
+      expect(parseError(LEGACY, MODERN_ROSTER)).toContain(
+         'Faceoff Summary report is not for game 2026020494',
+      );
    });
 });
 

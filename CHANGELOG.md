@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `penaltyMinutes` on `gc.team.stats` goalies is optional: the API leaves it out for some goalies in older seasons (e.g. 2015-16, 2020-21). It is present for every goalie from 2023-24 on. Code that assigns it to a `number` needs a fallback
 - `stats.season.getGames` now needs an `id=` term in `cayenneExp`: since 2026-12-03 the Stats API answers any other filter, or none, with `ClientError: Invalid filter`. The docs and the drift check use `id=<gameId>`; for a day's or a season's games use `gc.game.schedule` or `gc.team.schedule`
+- `reports.shifts` and `reports.gameSummary` error messages follow the same wording as the other report parsers: `Invalid game-specific roster` (was `... shift roster`), `Unable to parse the time-on-ice report` and `Unable to parse the Game Summary report`. The error types are unchanged
 
 ## [0.8.0] - 2026-11-12
 

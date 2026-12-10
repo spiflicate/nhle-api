@@ -712,7 +712,7 @@ const htmlReports: DriftCheck[] = [
       run: () => reports.faceoffSummary(GAME),
    },
    {
-      // The oldest season the parser supports, with overtime
+      // Overtime
       name: 'reports.faceoffSummary (2010-11)',
       run: () => reports.faceoffSummary(2010020120),
    },
