@@ -703,6 +703,19 @@ const htmlReports: DriftCheck[] = [
       run: () => reports.eventSummary(GAME, { raw: true }),
    },
    {
+      name: 'reports.faceoffSummary',
+      run: () => reports.faceoffSummary(GAME),
+   },
+   {
+      // The oldest season the parser supports, with overtime
+      name: 'reports.faceoffSummary (2010-11)',
+      run: () => reports.faceoffSummary(2010020120),
+   },
+   {
+      name: 'reports.faceoffSummary (raw)',
+      run: () => reports.faceoffSummary(GAME, { raw: true }),
+   },
+   {
       name: 'reports.gameTimes (unknown game)',
       run: () => reports.gameTimes(2024010999),
       expectError: 'NotFoundError',
