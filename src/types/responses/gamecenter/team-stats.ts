@@ -26,7 +26,11 @@ interface Goalie {
    goals: number;
    assists: number;
    points: number;
-   penaltyMinutes: number;
+   /**
+    * Missing for some goalies in older seasons (e.g. 2015-16, 2020-21);
+    * present for every goalie from 2023-24 on.
+    */
+   penaltyMinutes?: number;
    timeOnIce: number;
 }
 

@@ -85,16 +85,19 @@ export async function getActiveSeason(
 /**
  * Get games
  *
- * Without a filter this downloads every game since 1917 (about 19 MB),
- * so filter by season or date.
+ * Since December 2026 the API only accepts a `cayenneExp` with an `id=`
+ * term (`id=2024020500`, optionally `and` other terms). Anything else,
+ * including no filter, filtering by season or date, `id in (...)` or `or`,
+ * fails with a `ClientError` ("Invalid filter"). For a season's or a day's
+ * games use `gc.game.schedule` or `gc.team.schedule` instead.
  *
- * @param params - Query parameters, e.g. `{ cayenneExp: 'season=20242025 and gameType=2' }`
+ * @param params - Query parameters, e.g. `{ cayenneExp: 'id=2024020500' }`
  * @param lang - Language code (default: configured language)
  * @returns Promise resolving to game data
  *
  * @example
  * const games = await stats.season.getGames({
- *    cayenneExp: 'gameDate="2025-01-15"',
+ *    cayenneExp: 'id=2024020500',
  * });
  */
 export async function getGames(

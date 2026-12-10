@@ -619,8 +619,7 @@ const statsApi: DriftCheck[] = [
    },
    {
       name: 'stats.season.getGames',
-      run: () =>
-         stats.season.getGames({ cayenneExp: `gameDate="${DATE}"` }),
+      run: () => stats.season.getGames({ cayenneExp: `id=${GAME}` }),
    },
    {
       name: 'stats.season.getShiftChart',
