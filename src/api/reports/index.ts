@@ -16,6 +16,10 @@ import {
    boxscore,
    playByPlay as gamecenterPlayByPlay,
 } from '../gamecenter/game.ts';
+import {
+   type FaceoffComparisonReport,
+   parseFaceoffComparison,
+} from './faceoff-comparison.ts';
 import { type GameTimes, parseGameTimes } from './parse.ts';
 import { type PlayByPlayReport, parsePlayByPlay } from './play-by-play.ts';
 import {
@@ -25,6 +29,15 @@ import {
 } from './shifts.ts';
 import { type GameSummary, parseGameSummary } from './summary.ts';
 
+export type {
+   FaceoffComparisonReport,
+   FaceoffCount,
+   FaceoffPairing,
+   FaceoffPlayer,
+   FaceoffPlayerLine,
+   FaceoffTeam,
+   FaceoffZones,
+} from './faceoff-comparison.ts';
 export type { GameTimes, ReportTime } from './parse.ts';
 export type {
    PlayByPlayReport,
@@ -63,6 +76,11 @@ export interface ShiftsOptions extends ReportOptions {
 }
 
 export interface PlayByPlayOptions extends ReportOptions {
+   /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
+   playByPlay?: ShiftRoster;
+}
+
+export interface FaceoffComparisonOptions extends ReportOptions {
    /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
    playByPlay?: ShiftRoster;
 }
@@ -355,7 +373,7 @@ export async function shifts(
  * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
  * returns the report HTML (about 1 MB) without that request.
  *
- * Supported from 2010-11 on; older reports use other markup and give a
+ * Supported from 2007-08 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
  * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
  * number gives a ParseError, never partial data.
@@ -418,6 +436,82 @@ export async function playByPlay(
       success: false,
       error: new ParseError(result.error.message, {
          endpoint: url(parsed, 'PL'),
+      }),
+   };
+}
+
+/**
+ * Read the HTML faceoff comparison report (FC): how each player who took
+ * faceoffs did against each opposing player, by zone, as counts of won,
+ * lost and total faceoffs.
+ *
+ * Parsed mode also fetches the JSON play-by-play to join team and sweater
+ * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
+ * returns the report HTML without that request.
+ *
+ * Supported from 2007-08 on; older reports use other markup and give a
+ * ParseError. A report that isn't published yet gives the client's error
+ * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
+ * number gives a ParseError, never partial data.
+ *
+ * @example
+ * const result = await reports.faceoffComparison(2026020494);
+ * if (result.success) {
+ *    const { awayTeam } = result.data;
+ *    console.log(awayTeam.pairings[0]?.zones.total);
+ * }
+ */
+export function faceoffComparison(
+   gameId: GameId,
+   options: FaceoffComparisonOptions & { raw: true },
+): Promise<APIResult<string>>;
+export function faceoffComparison(
+   gameId: GameId,
+   options?: FaceoffComparisonOptions & { raw?: false },
+): Promise<APIResult<FaceoffComparisonReport>>;
+export function faceoffComparison(
+   gameId: GameId,
+   options: FaceoffComparisonOptions,
+): Promise<APIResult<FaceoffComparisonReport | string>>;
+export async function faceoffComparison(
+   gameId: GameId,
+   options: FaceoffComparisonOptions = {},
+): Promise<APIResult<FaceoffComparisonReport | string>> {
+   const parsed = GameIdAT(gameId);
+   if (isParseError(parsed)) {
+      return { success: false, error: new ValidationError(parsed.summary) };
+   }
+   if (options.raw !== undefined && typeof options.raw !== 'boolean') {
+      return {
+         success: false,
+         error: new ValidationError('raw must be a boolean'),
+      };
+   }
+   if (
+      !options.raw &&
+      options.playByPlay &&
+      options.playByPlay.id !== parsed
+   ) {
+      return {
+         success: false,
+         error: new ValidationError(
+            'playByPlay must belong to the requested game',
+         ),
+      };
+   }
+   const report = await reportsClient.getText(reportPath(parsed, 'FC'));
+   if (!report.success || options.raw) return report;
+
+   const roster = options.playByPlay
+      ? { success: true as const, data: options.playByPlay }
+      : await gamecenterPlayByPlay(parsed);
+   if (!roster.success) return roster;
+   const result = parseFaceoffComparison(parsed, report.data, roster.data);
+   if (result.success) return result;
+   return {
+      success: false,
+      error: new ParseError(result.error.message, {
+         endpoint: url(parsed, 'FC'),
       }),
    };
 }
