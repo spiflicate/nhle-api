@@ -9114,6 +9114,7 @@
       "$.goals[].onIce.away[]": "number",
       "$.goals[].onIce.home": "array",
       "$.goals[].onIce.home[]": "number",
+      "$.goals[].penaltyShot": "null",
       "$.goals[].period": "string",
       "$.goals[].scorer": "string",
       "$.goals[].strength": "string",

@@ -22,7 +22,8 @@ export interface SummaryTeam {
    score: number;
 }
 export interface SummaryGoal {
-   number: number;
+   /** Null for a missed penalty shot, which the sheet numbers `-`. */
+   number: number | null;
    /** Label as printed: e.g. 1, OT, 2OT, SO. */
    period: string;
    time: string;
@@ -31,6 +32,12 @@ export interface SummaryGoal {
    /** Printed sweater/name/stat text; not an NHL player ID. */
    scorer: string;
    assists: string[];
+   /**
+    * `scored` or `missed` for a penalty shot, which the sheet lists among
+    * the goals with the shooter and goalie on ice and no assists; a missed
+    * one isn't a goal. Null for every other entry.
+    */
+   penaltyShot: 'scored' | 'missed' | null;
    onIce: { away: number[]; home: number[] };
 }
 export interface SummaryPenalty {
@@ -173,7 +180,10 @@ function time(value: string | null, where: string): number {
  * printed figures are compared; nothing here reads the JSON feeds.
  */
 function checkSummary(summary: Omit<GameSummary, 'warnings'>): void {
-   const { goals, byPeriod, evenStrength, powerPlays, goalies } = summary;
+   const { byPeriod, evenStrength, powerPlays, goalies } = summary;
+   const goals = summary.goals.filter(
+      (goal) => goal.penaltyShot !== 'missed',
+   );
    const score = {
       away: summary.awayTeam.score,
       home: summary.homeTeam.score,
@@ -356,16 +366,33 @@ export function parseGameSummary(
       );
       const sweaters = (value: string) =>
          value ? value.split(',').map((part) => integer(part.trim())) : [];
-      const goals = dataRows(scoring).map((row) => {
+      const goals = dataRows(scoring).map((printed): SummaryGoal => {
+         // A penalty shot prints its outcome across the two assist cells.
+         const shot = /^(Unsuccessful )?Penalty Shot$/.exec(
+            printed[6] ?? '',
+         );
+         const penaltyShot =
+            shot && printed.length === 9
+               ? shot[1]
+                  ? ('missed' as const)
+                  : ('scored' as const)
+               : null;
+         const row = penaltyShot
+            ? [...printed.slice(0, 6), '', '', ...printed.slice(7)]
+            : printed;
          width(row, 10);
          return {
-            number: integer(row[0]),
+            number:
+               penaltyShot === 'missed' && row[0] === '-'
+                  ? null
+                  : integer(row[0]),
             period: row[1] ?? '',
             time: row[2] ?? '',
             strength: row[3] ?? '',
             team: row[4] ?? '',
             scorer: row[5] ?? '',
             assists: row.slice(6, 8).filter(Boolean),
+            penaltyShot,
             onIce: {
                away: sweaters(row[8] ?? ''),
                home: sweaters(row[9] ?? ''),

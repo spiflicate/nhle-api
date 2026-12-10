@@ -62,6 +62,7 @@ describe('Game Summary parser', () => {
          team: 'CHI',
          scorer: '20 R.GREENE(1)',
          assists: ['26 A.MANGIAPANE(1)', '14 K.KORCHINSKI(1)'],
+         penaltyShot: null,
          onIce: {
             away: [6, 7, 14, 21, 40, 79],
             home: [6, 14, 20, 22, 26, 30],
@@ -209,6 +210,56 @@ describe('Game Summary parser', () => {
          const html = FIXTURE.replace(from ?? '', to ?? '');
          expect(html).not.toBe(FIXTURE);
          expect(parsed(html).warnings).toEqual(expected);
+      },
+   );
+   it.each([
+      [
+         'a missed penalty shot',
+         'GS020150-missed-penalty-shot.HTM',
+         2026020150,
+         '2026-10-21T02:00:00Z',
+         {
+            number: null,
+            period: '2',
+            time: '16:55',
+            strength: 'PP-PS',
+            team: 'CAR',
+            scorer: '20 S.AHO',
+            assists: [],
+            penaltyShot: 'missed' as const,
+            onIce: { away: [20], home: [31] },
+         },
+      ],
+      [
+         'a scored penalty shot',
+         'GS020001-2023-penalty-shot.HTM',
+         2023020001,
+         '2023-10-10T21:30:00Z',
+         {
+            number: 5,
+            period: '3',
+            time: '3:07',
+            strength: 'EV-PS',
+            team: 'TBL',
+            scorer: '38 B.HAGEL(1)',
+            assists: [],
+            penaltyShot: 'scored' as const,
+            onIce: { away: [74], home: [38] },
+         },
+      ],
+   ])(
+      'reads %s, whose outcome spans the assist columns',
+      (_name, file, game, start, expected) => {
+         const html = readFileSync(
+            new URL(`../fixtures/reports/${file}`, import.meta.url),
+            'utf8',
+         );
+         const result = parseGameSummary(game, html, new Date(start));
+         if (!result.success) throw result.error;
+         expect(
+            result.data.goals.filter((goal) => goal.penaltyShot !== null),
+         ).toEqual([expected]);
+         expect(result.data.warnings).toEqual([]);
       },
    );
    it('fails on a report printed for another game', () => {
