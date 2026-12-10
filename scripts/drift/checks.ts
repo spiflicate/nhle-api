@@ -716,6 +716,23 @@ const htmlReports: DriftCheck[] = [
       run: () => reports.faceoffSummary(GAME, { raw: true }),
    },
    {
+      name: 'reports.faceoffComparison',
+      run: () => reports.faceoffComparison(GAME),
+   },
+   {
+      // The oldest markup the parser supports
+      name: 'reports.faceoffComparison (2007-08)',
+      run: () => reports.faceoffComparison(2007020120),
+   },
+   {
+      name: 'reports.faceoffComparison (2010-11)',
+      run: () => reports.faceoffComparison(2010020120),
+   },
+   {
+      name: 'reports.faceoffComparison (raw)',
+      run: () => reports.faceoffComparison(GAME, { raw: true }),
+   },
+   {
       name: 'reports.gameTimes (unknown game)',
       run: () => reports.gameTimes(2024010999),
       expectError: 'NotFoundError',
