@@ -157,6 +157,60 @@ describe('Game Summary parser', () => {
       expect(goal?.time).toBe('');
       expect(goal?.strength).toBe('');
    });
+   it('has no warnings for a consistent sheet, a shootout or a game in progress', () => {
+      expect(parsed().warnings).toEqual([]);
+      for (const [file, game, start] of [
+         ['GS020187-live-0422.HTM', 2026020187, '2026-10-27T01:30:00Z'],
+         ['GS020185-live-2251.HTM', 2026020185, '2026-10-26T23:00:00Z'],
+         ['GS020185-live-2316.HTM', 2026020185, '2026-10-26T23:00:00Z'],
+      ] as const) {
+         const html = readFileSync(
+            new URL(`../fixtures/reports/${file}`, import.meta.url),
+            'utf8',
+         );
+         const result = parseGameSummary(game, html, new Date(start));
+         if (!result.success) throw result.error;
+         expect(result.data.warnings).toEqual([]);
+      }
+   });
+   it.each([
+      [
+         'a TOT row that is not the sum of the periods',
+         ['rborder">34</td>', 'rborder">35</td>'],
+         [
+            "The away team's periods don't add up (shots: 34 vs 35)",
+            'The home goalies face 3-34 in period TOT, the other team has 3-35',
+         ],
+      ],
+      [
+         'a score that does not match the goals',
+         ['font-weight:bold">3</td>', 'font-weight:bold">4</td>'],
+         [
+            '5 goals are listed for a 4-2 score',
+            "The away team's score (4) doesn't match its total goals (3)",
+         ],
+      ],
+      [
+         "goalie lines that don't add up",
+         ['bborder + rborder">1-6</td>', 'bborder + rborder">1-7</td>'],
+         ["The away goalies' period 1 lines don't add up (shots: 7 vs 6)"],
+      ],
+      [
+         'an even-strength TOT that is not the sum of its rows',
+         ['>2-10/44:13<', '>2-10/44:14<'],
+         [
+            "The away team's even-strength times don't add up to 44:14",
+            "The away goalies' even-strength time (44:13) doesn't match the strength summary",
+         ],
+      ],
+   ])(
+      'returns %s as printed, with warnings',
+      (_name, [from, to], expected) => {
+         const html = FIXTURE.replace(from ?? '', to ?? '');
+         expect(html).not.toBe(FIXTURE);
+         expect(parsed(html).warnings).toEqual(expected);
+      },
+   );
    it('fails on a report printed for another game', () => {
       const result = parseGameSummary(
          GAME,

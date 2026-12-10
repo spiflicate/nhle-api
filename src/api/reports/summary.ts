@@ -10,7 +10,12 @@ import {
    rows,
 } from './html.ts';
 import { type GameTimes, parseGameTimes } from './parse.ts';
-import { checkGameNumber, runParser } from './parser.ts';
+import { checkGameNumber, clockSeconds } from './parser.ts';
+import {
+   consistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 export interface SummaryTeam {
    name: string;
@@ -73,8 +78,12 @@ export interface SummaryStar {
    player: string;
 }
 
-/** Data printed on the GS sheet, not merged with JSON game statistics. */
-export interface GameSummary {
+/**
+ * Data printed on the GS sheet, not merged with JSON game statistics.
+ * `warnings` lists figures the sheet prints that contradict each other;
+ * see `checkSummary` for what is compared.
+ */
+export interface GameSummary extends ReportWarnings {
    gameId: number;
    source: 'html';
    times: GameTimes;
@@ -130,6 +139,176 @@ function pair<T>(
    };
 }
 
+type Side = 'away' | 'home';
+const SIDES: readonly Side[] = ['away', 'home'];
+const opponent = (side: Side): Side => (side === 'away' ? 'home' : 'away');
+
+/** Warns for each of `keys` on which `rows` don't add up to `total`. */
+function consistentTotal<K extends string>(
+   rows: readonly Record<K, number>[],
+   total: Record<K, number>,
+   keys: readonly K[],
+   what: string,
+): void {
+   for (const key of keys) {
+      const sum = rows.reduce((acc, row) => acc + row[key], 0);
+      consistent(
+         sum === total[key],
+         `${what} don't add up (${key}: ${sum} vs ${total[key]})`,
+      );
+   }
+}
+
+/** Seconds of a printed time, 0 when blank. */
+function time(value: string | null, where: string): number {
+   return value ? clockSeconds(value, where) : 0;
+}
+
+/**
+ * Cross-checks the sheet's figures (#57): goals listed against the score
+ * and the period rows, period rows against the TOT row, the even-strength
+ * rows against their TOT, and each team's goalie lines against their team
+ * totals, the other team's shots and goals and the strength times. Tables a
+ * sheet doesn't print yet (a game in progress) are skipped. Only the
+ * printed figures are compared; nothing here reads the JSON feeds.
+ */
+function checkSummary(summary: Omit<GameSummary, 'warnings'>): void {
+   const { goals, byPeriod, evenStrength, powerPlays, goalies } = summary;
+   const score = {
+      away: summary.awayTeam.score,
+      home: summary.homeTeam.score,
+   };
+   consistent(
+      goals.length === score.away + score.home,
+      `${goals.length} goals are listed for a ${score.away}-${score.home} score`,
+   );
+   const wonShootout = (side: Side) =>
+      goals.some((goal) => goal.period === 'SO') &&
+      score[side] > score[opponent(side)];
+   const strengthSeconds = (rows: SummaryStrength[], where: string) =>
+      rows.reduce((acc, row) => acc + time(row.time, where), 0);
+   for (const side of SIDES) {
+      const periods = byPeriod[side].filter((row) => row.period !== 'TOT');
+      const total = byPeriod[side].find((row) => row.period === 'TOT');
+      if (total) {
+         consistentTotal(
+            periods,
+            total,
+            ['goals', 'shots', 'penalties', 'penaltyMinutes'],
+            `The ${side} team's periods`,
+         );
+         consistent(
+            score[side] === total.goals + (wonShootout(side) ? 1 : 0),
+            `The ${side} team's score (${score[side]}) doesn't match its total goals (${total.goals})`,
+         );
+      }
+      const even = evenStrength[side].filter(
+         (row) => row.situation !== 'TOT',
+      );
+      const evenTotal = evenStrength[side].find(
+         (row) => row.situation === 'TOT',
+      );
+      const where = `the ${side} team's strength summary`;
+      if (evenTotal) {
+         consistentTotal(
+            even,
+            evenTotal,
+            ['goals', 'occurrences'],
+            `The ${side} team's even-strength rows`,
+         );
+         consistent(
+            strengthSeconds(even, where) === time(evenTotal.time, where),
+            `The ${side} team's even-strength times don't add up to ${evenTotal.time}`,
+         );
+      }
+      checkGoalies(side, goalies[side], byPeriod[opponent(side)], {
+         evenStrength: evenTotal ? time(evenTotal.time, where) : null,
+         powerPlay: strengthSeconds(powerPlays[side], where),
+         shortHanded: strengthSeconds(powerPlays[opponent(side)], where),
+      });
+   }
+   for (const period of byPeriod.away) {
+      if (period.period === 'TOT') continue;
+      const listed = goals.filter(
+         (goal) => goal.period === period.period,
+      ).length;
+      const printed =
+         period.goals +
+         (byPeriod.home.find((row) => row.period === period.period)
+            ?.goals ?? 0);
+      consistent(
+         listed === printed,
+         `${listed} goals are listed in period ${period.period}, ${printed} in the period rows`,
+      );
+   }
+}
+
+/**
+ * One team's goalie lines: the goalies and the empty net add up to the
+ * team totals, which match the other team's goals and shots by period and
+ * the team's time at each strength.
+ */
+const TIME_LABELS = {
+   evenStrength: 'even-strength',
+   powerPlay: 'power-play',
+   shortHanded: 'shorthanded',
+   total: 'total',
+} as const;
+
+function checkGoalies(
+   side: Side,
+   lines: SummaryGoalie[],
+   against: SummaryPeriod[],
+   strengthTimes: Record<
+      'evenStrength' | 'powerPlay' | 'shortHanded',
+      number | null
+   >,
+): void {
+   const team = lines.find((line) => line.kind === 'team-total');
+   if (!team) return;
+   const where = `the ${side} goalie summary`;
+   const individual = lines.filter((line) => line.kind !== 'team-total');
+   team.goalsShotsAgainst.forEach((cell, index) => {
+      if (cell.goals === null || cell.shots === null) return;
+      const rows = individual.map((line) => {
+         const own = line.goalsShotsAgainst[index];
+         return { goals: own?.goals ?? 0, shots: own?.shots ?? 0 };
+      });
+      consistentTotal(
+         rows,
+         { goals: cell.goals, shots: cell.shots },
+         ['goals', 'shots'],
+         `The ${side} goalies' period ${cell.period} lines`,
+      );
+      const period = against.find((row) => row.period === cell.period);
+      if (period)
+         consistent(
+            period.goals === cell.goals && period.shots === cell.shots,
+            `The ${side} goalies face ${cell.goals}-${cell.shots} in period ${cell.period}, the other team has ${period.goals}-${period.shots}`,
+         );
+   });
+   for (const key of Object.keys(
+      TIME_LABELS,
+   ) as (keyof typeof TIME_LABELS)[]) {
+      const total = team.timeOnIce[key];
+      if (total === null) continue;
+      const sum = individual.reduce(
+         (acc, line) => acc + time(line.timeOnIce[key], where),
+         0,
+      );
+      consistent(
+         sum === time(total, where),
+         `The ${side} goalies' ${TIME_LABELS[key]} times don't add up to ${total}`,
+      );
+      const strength = key === 'total' ? null : strengthTimes[key];
+      if (strength !== null && strength !== undefined)
+         consistent(
+            strength === time(total, where),
+            `The ${side} goalies' ${TIME_LABELS[key]} time (${total}) doesn't match the strength summary`,
+         );
+   }
+}
+
 export function parseGameSummary(
    gameId: number,
    html: string,
@@ -137,7 +316,7 @@ export function parseGameSummary(
 ): APIResult<GameSummary> {
    const times = parseGameTimes(html, scheduledStart);
    if (!times.success) return times;
-   return runParser('Game Summary', (): GameSummary => {
+   return runCheckedParser('Game Summary', () => {
       const root = readReport(html, 'Game Summary');
       checkGameNumber(root, gameId, 'Game Summary');
       const tables = descendants(root, 'table');
@@ -339,7 +518,7 @@ export function parseGameSummary(
               };
            })
          : [];
-      return {
+      const summary: Omit<GameSummary, 'warnings'> = {
          gameId,
          source: 'html',
          times: times.data,
@@ -364,5 +543,7 @@ export function parseGameSummary(
          },
          stars,
       };
+      checkSummary(summary);
+      return summary;
    });
 }

@@ -25,6 +25,7 @@ import {
 import {
    checkGameNumber,
    checkRoster,
+   clockSeconds,
    isPosition,
    playerIdFor,
    sweaterNumber,
@@ -192,11 +193,6 @@ function clock(value: string | undefined, what: string): string {
    return value;
 }
 
-function seconds(value: string): number {
-   const [minutes, secs] = value.split(':').map(Number);
-   return (minutes ?? 0) * 60 + (secs ?? 0);
-}
-
 /** Round half up, as the report does for percentages. */
 function roundedPercent(won: number, lost: number): number | null {
    return won + lost === 0
@@ -258,6 +254,7 @@ function toi(
       shorthanded: clock(printed[4], `shorthanded time for ${what}`),
       evenStrength: clock(printed[5], `even-strength time for ${what}`),
    };
+   const seconds = (value: string) => clockSeconds(value, what);
    if (
       result.shifts < 1 ||
       seconds(result.total) !==

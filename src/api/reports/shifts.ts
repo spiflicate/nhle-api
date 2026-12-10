@@ -8,7 +8,18 @@
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { GamecenterPlayByPlay } from '#/types/index.ts';
-import { checkRoster, playerIdFor, positive, runParser } from './parser.ts';
+import {
+   checkRoster,
+   clockSeconds,
+   periodSeconds,
+   playerIdFor,
+   positive,
+} from './parser.ts';
+import {
+   inconsistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 /** Minimal game-specific context needed to resolve report sweater numbers. */
 export interface ShiftRoster {
@@ -37,7 +48,7 @@ export interface ReportShift {
    duration: string;
 }
 
-export interface ShiftChart {
+export interface ShiftChart extends ReportWarnings {
    gameId: number;
    source: 'html';
    total: number;
@@ -52,14 +63,37 @@ function text(html: string): string {
       .trim();
 }
 
+/** A shift clock, `elapsed / remaining`; the elapsed part, as `MM:SS`. */
 function clock(value: string): { value: string; seconds: number } {
    const elapsed = value.split('/')[0]?.trim() ?? '';
-   const match = /^(\d{1,2}):([0-5]\d)$/.exec(elapsed);
-   if (!match) throw new ParseError(`Invalid shift clock: ${value}`);
-   return {
-      value: `${match[1]?.padStart(2, '0')}:${match[2]}`,
-      seconds: Number(match[1]) * 60 + Number(match[2]),
-   };
+   const seconds = clockSeconds(elapsed, 'a shift');
+   return { value: elapsed.padStart(5, '0'), seconds };
+}
+
+/**
+ * Warns about a shift whose clocks contradict each other: it ends before it
+ * starts or after its period does, or its printed duration isn't end minus
+ * start.
+ */
+function checkShift(
+   shift: ReportShift,
+   seconds: { start: number; end: number; duration: number },
+   where: string,
+): void {
+   const { start, end, duration } = seconds;
+   const what = `Shift ${shift.shiftNumber} of #${shift.sweaterNumber} (${where})`;
+   if (end < start)
+      inconsistent(
+         `${what} ends before it starts (${shift.startTime}-${shift.endTime})`,
+      );
+   else if (end - start !== duration)
+      inconsistent(
+         `${what} lasts ${shift.duration}, not ${shift.startTime}-${shift.endTime}`,
+      );
+   if (end > periodSeconds(shift.gameId, shift.period))
+      inconsistent(
+         `${what} ends at ${shift.endTime}, after the end of period ${shift.period}`,
+      );
 }
 
 function teamShifts(
@@ -67,6 +101,7 @@ function teamShifts(
    gameId: number,
    teamId: number,
    roster: ShiftRoster,
+   where: 'home' | 'away',
 ): ReportShift[] {
    if (!/TIME ON ICE/i.test(text(html)) || !/<\/html\s*>/i.test(html)) {
       throw new ParseError('Missing or incomplete time-on-ice report');
@@ -119,17 +154,8 @@ function teamShifts(
          const from = clock(start),
             to = clock(end),
             length = clock(duration);
-         if (
-            to.seconds < from.seconds ||
-            to.seconds > 1200 ||
-            to.seconds - from.seconds !== length.seconds
-         ) {
-            throw new ParseError(
-               `Inconsistent shift clocks for sweater ${sweater}`,
-            );
-         }
          const playerId = playerIdFor(roster, teamId, sweaterNumber);
-         shifts.push({
+         const parsed: ReportShift = {
             id: null,
             eventNumber: null,
             gameId,
@@ -141,7 +167,17 @@ function teamShifts(
             startTime: from.value,
             endTime: to.value,
             duration: length.value,
-         });
+         };
+         checkShift(
+            parsed,
+            {
+               start: from.seconds,
+               end: to.seconds,
+               duration: length.seconds,
+            },
+            where,
+         );
+         shifts.push(parsed);
       }
    }
    if (!shifts.length)
@@ -155,12 +191,15 @@ export function parseShifts(
    away: string,
    roster: ShiftRoster,
 ): APIResult<ShiftChart> {
-   return runParser('time-on-ice', (): ShiftChart => {
-      checkRoster(roster, gameId);
-      const data = [
-         ...teamShifts(home, gameId, roster.homeTeam.id, roster),
-         ...teamShifts(away, gameId, roster.awayTeam.id, roster),
-      ];
-      return { gameId, source: 'html', total: data.length, data };
-   });
+   return runCheckedParser(
+      'time-on-ice',
+      (): Omit<ShiftChart, 'warnings'> => {
+         checkRoster(roster, gameId);
+         const data = [
+            ...teamShifts(home, gameId, roster.homeTeam.id, roster, 'home'),
+            ...teamShifts(away, gameId, roster.awayTeam.id, roster, 'away'),
+         ];
+         return { gameId, source: 'html', total: data.length, data };
+      },
+   );
 }
