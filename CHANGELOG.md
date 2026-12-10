@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `stats.season.getActiveSeason()` for the season and game type the stats site currently shows (`/componentSeason`), typed as `ActiveSeason`
 - Weekly API endpoint discovery (`bun run discover`, GitHub workflow "API discovery"): lists the paths nhl.com's own apps request that the library doesn't call, per API (api-web v1 and v2 separately, and the Stats API), Stats API reports `/config` names that the report types don't, and any WADL or OpenAPI document that answers again
+- `reports.playByPlay(gameId, { playByPlay?, raw? })` parses the HTML play-by-play report (PL): every event with the players on the ice for both teams (player ID, sweater number, position), which the JSON play-by-play doesn't carry. Supported from 2010-11 on, with drift checks for a current and a 2010-11 game (#14)
 - `last10Games` on `gc.player.v2.home` (`PlayerHomeLast10Games`): the player's last ten games this season with per-game lines, badges and career milestones, and totals (skaters: points, high-danger shots, hardest shot, TOI per game; goalies: record, save %, GAA). Newly returned by the API
 
 ### Changed

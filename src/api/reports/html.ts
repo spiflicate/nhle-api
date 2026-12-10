@@ -79,10 +79,16 @@ export function rows(table: ReportNode): string[][] {
       .map((row) => cells(row).map(nodeText));
 }
 
-/** Other tags are transparent; table boundaries are never matched with regex. */
-export function readReport(html: string): ReportNode {
+/**
+ * Other tags are transparent; table boundaries are never matched with regex.
+ * `label` names the report in error messages.
+ */
+export function readReport(
+   html: string,
+   label = 'Game Summary',
+): ReportNode {
    if (!/<\/html\s*>/i.test(html))
-      throw new ParseError('Incomplete Game Summary HTML');
+      throw new ParseError(`Incomplete ${label} HTML`);
    const root: ReportNode = { tag: 'root', attributes: '', children: [] };
    const stack = [root];
    const clean = html.replace(
@@ -93,8 +99,7 @@ export function readReport(html: string): ReportNode {
       const value = token[0];
       const match = /^<(\/)?(table|tr|td|th)\b([^>]*)>/i.exec(value);
       const parent = stack[stack.length - 1];
-      if (!parent)
-         throw new ParseError('Invalid Game Summary table nesting');
+      if (!parent) throw new ParseError(`Invalid ${label} table nesting`);
       if (!match) {
          parent.children.push(value.startsWith('<') ? ' ' : value);
          continue;
@@ -102,7 +107,7 @@ export function readReport(html: string): ReportNode {
       const tag = match[2]?.toLowerCase() ?? '';
       if (match[1]) {
          if (parent.tag !== tag)
-            throw new ParseError('Unbalanced Game Summary table markup');
+            throw new ParseError(`Unbalanced ${label} table markup`);
          stack.pop();
       } else {
          const node: ReportNode = {
@@ -115,6 +120,6 @@ export function readReport(html: string): ReportNode {
       }
    }
    if (stack.length !== 1)
-      throw new ParseError('Incomplete Game Summary tables');
+      throw new ParseError(`Incomplete ${label} tables`);
    return root;
 }
