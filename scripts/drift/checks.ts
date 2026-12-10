@@ -682,6 +682,16 @@ const htmlReports: DriftCheck[] = [
       name: 'reports.shifts (raw)',
       run: () => reports.shifts(GAME, { raw: true }),
    },
+   { name: 'reports.playByPlay', run: () => reports.playByPlay(GAME) },
+   {
+      // The oldest markup the parser supports, with overtime and a shootout
+      name: 'reports.playByPlay (2010-11)',
+      run: () => reports.playByPlay(2010020120),
+   },
+   {
+      name: 'reports.playByPlay (raw)',
+      run: () => reports.playByPlay(GAME, { raw: true }),
+   },
    {
       name: 'reports.gameTimes (unknown game)',
       run: () => reports.gameTimes(2024010999),

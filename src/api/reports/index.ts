@@ -12,8 +12,12 @@ import type { APIResult } from '#/client/types.ts';
 import { ParseError, ValidationError } from '#/errors/index.ts';
 import type { GameId } from '#/types/index.ts';
 import { GameId as GameIdAT, isParseError } from '#/utils/schemas.ts';
-import { boxscore, playByPlay } from '../gamecenter/game.ts';
+import {
+   boxscore,
+   playByPlay as gamecenterPlayByPlay,
+} from '../gamecenter/game.ts';
 import { type GameTimes, parseGameTimes } from './parse.ts';
+import { type PlayByPlayReport, parsePlayByPlay } from './play-by-play.ts';
 import {
    parseShifts,
    type ShiftChart,
@@ -22,6 +26,14 @@ import {
 import { type GameSummary, parseGameSummary } from './summary.ts';
 
 export type { GameTimes, ReportTime } from './parse.ts';
+export type {
+   PlayByPlayReport,
+   ReportEvent,
+   ReportEventType,
+   ReportOnIcePlayer,
+   ReportStrength,
+   ReportTeam,
+} from './play-by-play.ts';
 export type { ReportShift, ShiftChart, ShiftRoster } from './shifts.ts';
 export type {
    GameSummary,
@@ -47,6 +59,11 @@ export interface RawShiftReports {
 
 export interface ShiftsOptions extends ReportOptions {
    /** Game-specific PBP roster; avoids a play-by-play request. Ignored in raw mode. */
+   playByPlay?: ShiftRoster;
+}
+
+export interface PlayByPlayOptions extends ReportOptions {
+   /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
    playByPlay?: ShiftRoster;
 }
 
@@ -325,7 +342,82 @@ export async function shifts(
 
    const roster = options.playByPlay
       ? { success: true as const, data: options.playByPlay }
-      : await playByPlay(parsed);
+      : await gamecenterPlayByPlay(parsed);
    if (!roster.success) return roster;
    return parseShifts(parsed, home.data, away.data, roster.data);
+}
+
+/**
+ * Read the HTML play-by-play report (PL): every event with the players on
+ * the ice for both teams, which the JSON play-by-play doesn't carry.
+ *
+ * Parsed mode also fetches the JSON play-by-play to join team and sweater
+ * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
+ * returns the report HTML (about 1 MB) without that request.
+ *
+ * Supported from 2010-11 on; older reports use other markup and give a
+ * ParseError. A report that isn't published yet gives the client's error
+ * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
+ * number gives a ParseError, never partial data.
+ *
+ * @example
+ * const result = await reports.playByPlay(2026020494);
+ * if (result.success) {
+ *    const goal = result.data.events.find((e) => e.type === 'GOAL');
+ *    console.log(goal?.onIce.home.map((p) => p.playerId));
+ * }
+ */
+export function playByPlay(
+   gameId: GameId,
+   options: PlayByPlayOptions & { raw: true },
+): Promise<APIResult<string>>;
+export function playByPlay(
+   gameId: GameId,
+   options?: PlayByPlayOptions & { raw?: false },
+): Promise<APIResult<PlayByPlayReport>>;
+export function playByPlay(
+   gameId: GameId,
+   options: PlayByPlayOptions,
+): Promise<APIResult<PlayByPlayReport | string>>;
+export async function playByPlay(
+   gameId: GameId,
+   options: PlayByPlayOptions = {},
+): Promise<APIResult<PlayByPlayReport | string>> {
+   const parsed = GameIdAT(gameId);
+   if (isParseError(parsed)) {
+      return { success: false, error: new ValidationError(parsed.summary) };
+   }
+   if (options.raw !== undefined && typeof options.raw !== 'boolean') {
+      return {
+         success: false,
+         error: new ValidationError('raw must be a boolean'),
+      };
+   }
+   if (
+      !options.raw &&
+      options.playByPlay &&
+      options.playByPlay.id !== parsed
+   ) {
+      return {
+         success: false,
+         error: new ValidationError(
+            'playByPlay must belong to the requested game',
+         ),
+      };
+   }
+   const report = await reportsClient.getText(reportPath(parsed, 'PL'));
+   if (!report.success || options.raw) return report;
+
+   const roster = options.playByPlay
+      ? { success: true as const, data: options.playByPlay }
+      : await gamecenterPlayByPlay(parsed);
+   if (!roster.success) return roster;
+   const result = parsePlayByPlay(parsed, report.data, roster.data);
+   if (result.success) return result;
+   return {
+      success: false,
+      error: new ParseError(result.error.message, {
+         endpoint: url(parsed, 'PL'),
+      }),
+   };
 }
