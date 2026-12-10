@@ -7,6 +7,7 @@
  * goalies, rookies, and players without a team).
  */
 import type { TeamAbbrev } from '../../types.ts';
+import type { EdgeMeasurement } from '../edge-adv.ts';
 import type {
    CountryCode,
    GameScheduleState,
@@ -233,6 +234,88 @@ export interface PlayerTeamRoster {
    goalies: PlayerTeammate[];
 }
 
+/** A team in `home.last10Games.games`. */
+export interface PlayerHomeLast10Team {
+   teamId: number;
+   abbrev: TeamAbbrev;
+   logos: ThemedLogos;
+}
+
+/** A career milestone reached in a game, e.g. `{ stat: 'assists', careerTotal: 500 }`. */
+export interface PlayerCareerMilestone {
+   /** e.g. `goals`, `assists`, `points`, `gamesPlayed` */
+   stat: string;
+   careerTotal: number;
+}
+
+/** Badges on a game in `home.last10Games`. Goalies only get `careerMilestones`. */
+export interface PlayerHomeLast10Badges {
+   careerMilestones: PlayerCareerMilestone[];
+   // skaters
+   hatTrick?: boolean;
+   gameWinningGoal?: boolean;
+   seasonBestHardestShot?: boolean;
+   seasonBestSkatingSpeed?: boolean;
+}
+
+/** A game in `home.last10Games`. Skaters and goalies get different fields. */
+export interface PlayerHomeLast10Game {
+   gameId: number;
+   gameTypeId: number;
+   /** `YYYY-MM-DD` */
+   gameDate: string;
+   isHome: boolean;
+   opponent: PlayerHomeLast10Team;
+   gameCenterLink: string;
+   badges: PlayerHomeLast10Badges;
+   // skaters
+   goals?: number;
+   assists?: number;
+   points?: number;
+   // goalies
+   /** The goalie's own team. */
+   team?: PlayerHomeLast10Team;
+   /** Missing when the goalie got no decision. */
+   decision?: PlayerGameDecision;
+   savePctg?: number;
+   shutout?: boolean;
+}
+
+/** A goalie's record over `home.last10Games`. */
+export interface PlayerHomeLast10Record {
+   wins: number;
+   losses: number;
+   otLosses: number;
+}
+
+/** Totals over `home.last10Games.games`. Skaters and goalies get different fields. */
+export interface PlayerHomeLast10Totals {
+   // skaters
+   goals?: number;
+   assists?: number;
+   points?: number;
+   highDangerShotsOnGoal?: number;
+   /** mph and km/h. Missing when the skater has no tracked shot. */
+   hardestShotSpeed?: EdgeMeasurement;
+   /** Seconds */
+   timeOnIcePerGame?: number;
+   // goalies
+   record?: PlayerHomeLast10Record;
+   savePctg?: number;
+   goalsAgainstAvg?: number;
+   highDangerSavePctg?: number;
+}
+
+/** The player's last ten games this season (fewer early in the season). */
+export interface PlayerHomeLast10Games {
+   seasonId: number;
+   /** Games in a row with a point. Only for skaters on a streak. */
+   activePointStreak?: number;
+   totals: PlayerHomeLast10Totals;
+   /** Most recent first. */
+   games: PlayerHomeLast10Game[];
+}
+
 /** `GET /v2/player/{playerId}/home` */
 export interface PlayerHome {
    lastName: LocalizedText;
@@ -243,6 +326,8 @@ export interface PlayerHome {
    teamAbbrev?: TeamAbbrev;
    lastGame?: PlayerHomeLastGame;
    nextGame?: PlayerHomeNextGame;
+   /** The player's last ten games this season. Missing for players who haven't played one. */
+   last10Games?: PlayerHomeLast10Games;
    currentTeam?: {
       teamCommonName: LocalizedText;
       roster: PlayerTeamRoster;

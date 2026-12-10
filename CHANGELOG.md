@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `stats.season.getActiveSeason()` for the season and game type the stats site currently shows (`/componentSeason`), typed as `ActiveSeason`
 - Weekly API endpoint discovery (`bun run discover`, GitHub workflow "API discovery"): lists the paths nhl.com's own apps request that the library doesn't call, per API (api-web v1 and v2 separately, and the Stats API), Stats API reports `/config` names that the report types don't, and any WADL or OpenAPI document that answers again
+- `last10Games` on `gc.player.v2.home` (`PlayerHomeLast10Games`): the player's last ten games this season with per-game lines, badges and career milestones, and totals (skaters: points, high-danger shots, hardest shot, TOI per game; goalies: record, save %, GAA). Newly returned by the API
+- `penaltyMinutes` on `gc.team.stats` goalies is returned again; it was already typed. Some goalies in older seasons still don't get it
+
+### Changed
+
+- `stats.season.getGames` now needs an `id=` term in `cayenneExp`: since 2026-12-03 the Stats API answers any other filter, or none, with `ClientError: Invalid filter`. The docs and the drift check use `id=<gameId>`; for a day's or a season's games use `gc.game.schedule` or `gc.team.schedule`
 
 ## [0.8.0] - 2026-11-12
 
