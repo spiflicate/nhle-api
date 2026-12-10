@@ -23,6 +23,10 @@ import {
    type ShiftChart,
    type ShiftRoster,
 } from './shifts.ts';
+import {
+   parseShotSummary,
+   type ShotSummaryReport,
+} from './shot-summary.ts';
 import { type GameSummary, parseGameSummary } from './summary.ts';
 
 export type { GameTimes, ReportTime } from './parse.ts';
@@ -35,6 +39,17 @@ export type {
    ReportTeam,
 } from './play-by-play.ts';
 export type { ReportShift, ShiftChart, ShiftRoster } from './shifts.ts';
+export type {
+   PlayerShotPeriod,
+   ShotCount,
+   ShotSituation,
+   ShotSummaryPlayer,
+   ShotSummaryReport,
+   ShotSummaryTeam,
+   ShotsByStrength,
+   TeamShotCounts,
+   TeamShotPeriod,
+} from './shot-summary.ts';
 export type {
    GameSummary,
    SummaryGoal,
@@ -63,6 +78,11 @@ export interface ShiftsOptions extends ReportOptions {
 }
 
 export interface PlayByPlayOptions extends ReportOptions {
+   /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
+   playByPlay?: ShiftRoster;
+}
+
+export interface ShotSummaryOptions extends ReportOptions {
    /** Game-specific PBP roster; avoids a JSON play-by-play request. Ignored in raw mode. */
    playByPlay?: ShiftRoster;
 }
@@ -418,6 +438,85 @@ export async function playByPlay(
       success: false,
       error: new ParseError(result.error.message, {
          endpoint: url(parsed, 'PL'),
+      }),
+   };
+}
+
+/**
+ * Read the HTML shot summary report (SS): goals and shots on goal for each
+ * team and player, per period and by strength (EV, PP, SH, and the nine
+ * skater situations such as 5v4 for the teams).
+ *
+ * Parsed mode also fetches the JSON play-by-play to join sweater numbers to
+ * NHL player IDs, unless `playByPlay` is supplied. `raw: true` returns the
+ * report HTML without that request.
+ *
+ * Shootout attempts aren't counted, and the report has no goalie lines (use
+ * the opposing team's shots). Extra-attacker shots with the goalie pulled
+ * count as 5v5 and penalty shots as even strength. Supported from 2010-11
+ * on; older seasons give a ParseError. A report that isn't published yet
+ * gives the client's error (NotFoundError). An unreadable row, a sum that
+ * doesn't add up or an unmapped or ambiguous sweater number gives a
+ * ParseError, never partial data.
+ *
+ * @example
+ * const result = await reports.shotSummary(2026020494);
+ * if (result.success) {
+ *    const { shots, goals } = result.data.homeTeam.total.total;
+ *    console.log(`${goals} goals on ${shots} shots`);
+ * }
+ */
+export function shotSummary(
+   gameId: GameId,
+   options: ShotSummaryOptions & { raw: true },
+): Promise<APIResult<string>>;
+export function shotSummary(
+   gameId: GameId,
+   options?: ShotSummaryOptions & { raw?: false },
+): Promise<APIResult<ShotSummaryReport>>;
+export function shotSummary(
+   gameId: GameId,
+   options: ShotSummaryOptions,
+): Promise<APIResult<ShotSummaryReport | string>>;
+export async function shotSummary(
+   gameId: GameId,
+   options: ShotSummaryOptions = {},
+): Promise<APIResult<ShotSummaryReport | string>> {
+   const parsed = GameIdAT(gameId);
+   if (isParseError(parsed)) {
+      return { success: false, error: new ValidationError(parsed.summary) };
+   }
+   if (options.raw !== undefined && typeof options.raw !== 'boolean') {
+      return {
+         success: false,
+         error: new ValidationError('raw must be a boolean'),
+      };
+   }
+   if (
+      !options.raw &&
+      options.playByPlay &&
+      options.playByPlay.id !== parsed
+   ) {
+      return {
+         success: false,
+         error: new ValidationError(
+            'playByPlay must belong to the requested game',
+         ),
+      };
+   }
+   const report = await reportsClient.getText(reportPath(parsed, 'SS'));
+   if (!report.success || options.raw) return report;
+
+   const roster = options.playByPlay
+      ? { success: true as const, data: options.playByPlay }
+      : await gamecenterPlayByPlay(parsed);
+   if (!roster.success) return roster;
+   const result = parseShotSummary(parsed, report.data, roster.data);
+   if (result.success) return result;
+   return {
+      success: false,
+      error: new ParseError(result.error.message, {
+         endpoint: url(parsed, 'SS'),
       }),
    };
 }
