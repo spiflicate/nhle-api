@@ -1,0 +1,211 @@
+{
+   "id": 2007020177,
+   "awayTeam": {
+      "id": 19
+   },
+   "homeTeam": {
+      "id": 30
+   },
+   "rosterSpots": [
+      {
+         "teamId": 30,
+         "playerId": 8455805,
+         "sweaterNumber": 3
+      },
+      {
+         "teamId": 19,
+         "playerId": 8458229,
+         "sweaterNumber": 7
+      },
+      {
+         "teamId": 19,
+         "playerId": 8458361,
+         "sweaterNumber": 39
+      },
+      {
+         "teamId": 30,
+         "playerId": 8458525,
+         "sweaterNumber": 12
+      },
+      {
+         "teamId": 19,
+         "playerId": 8458534,
+         "sweaterNumber": 26
+      },
+      {
+         "teamId": 19,
+         "playerId": 8459308,
+         "sweaterNumber": 34
+      },
+      {
+         "teamId": 19,
+         "playerId": 8459426,
+         "sweaterNumber": 9
+      },
+      {
+         "teamId": 19,
+         "playerId": 8459514,
+         "sweaterNumber": 21
+      },
+      {
+         "teamId": 30,
+         "playerId": 8459648,
+         "sweaterNumber": 38
+      },
+      {
+         "teamId": 19,
+         "playerId": 8460527,
+         "sweaterNumber": 17
+      },
+      {
+         "teamId": 19,
+         "playerId": 8460626,
+         "sweaterNumber": 27
+      },
+      {
+         "teamId": 19,
+         "playerId": 8462045,
+         "sweaterNumber": 77
+      },
+      {
+         "teamId": 30,
+         "playerId": 8465026,
+         "sweaterNumber": 21
+      },
+      {
+         "teamId": 30,
+         "playerId": 8465050,
+         "sweaterNumber": 25
+      },
+      {
+         "teamId": 19,
+         "playerId": 8466142,
+         "sweaterNumber": 4
+      },
+      {
+         "teamId": 30,
+         "playerId": 8467343,
+         "sweaterNumber": 41
+      },
+      {
+         "teamId": 19,
+         "playerId": 8467348,
+         "sweaterNumber": 55
+      },
+      {
+         "teamId": 19,
+         "playerId": 8467890,
+         "sweaterNumber": 5
+      },
+      {
+         "teamId": 30,
+         "playerId": 8467966,
+         "sweaterNumber": 92
+      },
+      {
+         "teamId": 30,
+         "playerId": 8468483,
+         "sweaterNumber": 10
+      },
+      {
+         "teamId": 19,
+         "playerId": 8468504,
+         "sweaterNumber": 22
+      },
+      {
+         "teamId": 30,
+         "playerId": 8468513,
+         "sweaterNumber": 55
+      },
+      {
+         "teamId": 30,
+         "playerId": 8468520,
+         "sweaterNumber": 26
+      },
+      {
+         "teamId": 30,
+         "playerId": 8468613,
+         "sweaterNumber": 33
+      },
+      {
+         "teamId": 30,
+         "playerId": 8469459,
+         "sweaterNumber": 9
+      },
+      {
+         "teamId": 19,
+         "playerId": 8469508,
+         "sweaterNumber": 18
+      },
+      {
+         "teamId": 30,
+         "playerId": 8469542,
+         "sweaterNumber": 19
+      },
+      {
+         "teamId": 30,
+         "playerId": 8469647,
+         "sweaterNumber": 24
+      },
+      {
+         "teamId": 19,
+         "playerId": 8470084,
+         "sweaterNumber": 35
+      },
+      {
+         "teamId": 30,
+         "playerId": 8470153,
+         "sweaterNumber": 96
+      },
+      {
+         "teamId": 30,
+         "playerId": 8470216,
+         "sweaterNumber": 29
+      },
+      {
+         "teamId": 19,
+         "playerId": 8470294,
+         "sweaterNumber": 19
+      },
+      {
+         "teamId": 30,
+         "playerId": 8470613,
+         "sweaterNumber": 8
+      },
+      {
+         "teamId": 19,
+         "playerId": 8470655,
+         "sweaterNumber": 42
+      },
+      {
+         "teamId": 19,
+         "playerId": 8470740,
+         "sweaterNumber": 12
+      },
+      {
+         "teamId": 30,
+         "playerId": 8471678,
+         "sweaterNumber": 67
+      },
+      {
+         "teamId": 30,
+         "playerId": 8473404,
+         "sweaterNumber": 32
+      },
+      {
+         "teamId": 30,
+         "playerId": 8473536,
+         "sweaterNumber": 15
+      },
+      {
+         "teamId": 19,
+         "playerId": 8473916,
+         "sweaterNumber": 49
+      },
+      {
+         "teamId": 19,
+         "playerId": 8474102,
+         "sweaterNumber": 57
+      }
+   ]
+}
