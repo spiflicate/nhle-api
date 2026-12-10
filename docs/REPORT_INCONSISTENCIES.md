@@ -1,0 +1,92 @@
+# Published reports whose own figures don't add up
+
+How often the report parsers that cross-check figures return `warnings`, what each kind of inconsistency is, and which printed figure is wrong (issue #55). Measured on a sample of 316 games, so rates are indicative; counts are real.
+
+Abbreviations: ES event summary, FS faceoff summary, FC faceoff comparison, SS shot summary, PL play-by-play report, TOI time-on-ice reports. "JSON" is `gamecenter/{id}/play-by-play`.
+
+## Method
+
+- Sample: 316 games, 2007-08 to 2026-27: 12 regular-season games per season, evenly spread, plus 4 playoff games per finished season, plus 2020020004 (the issue's example).
+- Parsed with the library's own parsers (`scripts/investigate/issue-55/survey.ts`); each warning was checked against the PL report and the JSON play-by-play (`shots.ts`, `ss-classify.ts`, `faceoffs.ts`, `fc-vs-fs.ts`). The JSON has strength (`situationCode`) only from 2009-10 (fully from 2012-13; see `REPORTS_VS_JSON.md`), so PL is the main check before that.
+- Requests sequential, 250 ms apart, cached outside the repo.
+
+## How often
+
+| Report | Games with a warning |
+|---|---|
+| ES | 0/307 parsed |
+| FS | 0/307 |
+| FC | 2/308 (both 2007-08) |
+| SS | 31/306 |
+
+SS by season:
+
+| Seasons | Games with a warning |
+|---|---|
+| 2007-08 to 2018-19 | 10 in all, 1-3 in a season (none in 2008-09, 2009-10, 2010-11, 2012-13, 2014-15, 2016-17) |
+| 2019-20 | 12/16 |
+| 2020-21 | 5 |
+| 2021-22 | 1 |
+| 2022-23 | 2 |
+| 2023-24 | 1 |
+| 2024-25 to 2026-27 | 0 |
+
+8 of the 76 playoff games have an SS warning.
+
+## Kinds and verdicts
+
+### SS-A: team-row strength split off by one shot
+
+2007-08 to 2018-19, 10 games. A team row's EV/PP or EV/SH split is off by one shot while the period total is right. In all 10, the player rows sum to what PL and the JSON say, so **the team row is wrong**. Example: 2011020871.
+
+Verdict: document. A correction rule isn't clean, because the strength of a shot at a penalty boundary differs even in the JSON (2013020769).
+
+### SS-B: a player's period row prints a shot its strength cells don't account for
+
+2019-20 to 2022-23, 20 games; the issue's 2020020004 (Larsson period 2, McDavid period 3) is this kind. In all 52 affected rows the row's total equals PL and the JSON, and **the EV/PP/SH cells are wrong**. Examples: 2019020135, 2019020225.
+
+Verdict: keep the warning and document. See also "Possible bugs" below: the player's per-strength totals are derived from these cells.
+
+This complements `SHOT_SUMMARY_TOT_ROWS.md` (#54): in 2019-20 and 2020-21 the period rows carry the stray count; from 2021-22 to January 2025 the `TOT` row does.
+
+### SS-C: a shot in the wrong strength cell, row still adds up
+
+Seen once, 2023021257. The player row is wrong; the team row, PL and the JSON agree with each other. Not detectable from the report alone.
+
+### FC-A: pairing rows with an extra faceoff
+
+2007-08 only (2007020154, 2007020564). The pairing rows count a faceoff more than the player lines; the player lines, FS and PL agree, so **the pairing rows are wrong**.
+
+Verdict: leave to callers (the warning says which pairing).
+
+## Parse failures seen
+
+| Failure | Games | Cause |
+|---|---|---|
+| Bilingual English/French layout | 2007020359, 2007030111, 2009020051, 2011020154, 2011020256, 2011020666, 2013020461, 2013030312 | Ottawa and Montreal home games, 2007-08 to 2013-14. ES, FS, FC, SS and TOI all fail. An unsupported layout, not a data fault |
+| ES `Invalid average shift` | 2007020051 | A player with no shifts prints a blank average |
+| FS and SS period order | 2007021076 | Period rows printed 1, 3, 2, OT |
+| SS `Invalid goals-shots 1-0` | 2020020398 (also 2020030114, 2024020794 in the #53 sample) | An empty-net goal printed `1-0` in the player row; the team row counts it as a shot. The other 85 empty-net goals in the sample print `1-1` |
+| TOI `Inconsistent shift clocks` | 2007020051, 2008021076, 2010021076, 2012020030 | A shift printed as ending at `0:00 / 20:00`, with durations such as 42:52. None from 2013-14 on. Returned as a warning since #57 |
+
+## Possible bugs
+
+- `ShotSummaryPlayer.total.EV|PP|SH` is the sum of the period rows. In SS-B games it therefore includes the stray shot, while `total.total` doesn't. The code comment attributes the problem to the `TOT` cells (#54), but in these games the `TOT` row is right.
+- SS rejects `1-0` (a goal without a shot) as unrepresentable; it could be a warning, since the team row is consistent.
+
+## Fixture candidates
+
+| Case | Games |
+|---|---|
+| SS-B | 2020020004 (already a fixture), 2019020135, 2019020225 |
+| SS-A | 2011020871; 2007020051 (before the JSON has strength) |
+| SS-C | 2023021257 |
+| FC-A | 2007020154, 2007020564 |
+| Parse failures | 2007021076 (period order), 2020020398 (`1-0`), 2007020359 (bilingual) |
+| TOI clock warnings | 2008021076, 2012020030 |
+
+## Unresolved
+
+- What the SS-B stray shot is.
+- ES player faceoffs and shots were not compared with PL.
+- 316 games only; rare kinds appear in 1-3 games each.
