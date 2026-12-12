@@ -166,8 +166,9 @@ sums in 81 of the 160 odd cells, so the team table supports the period rows.
 affected players (164 bad strength cells):
 
 - PL reproduces the period-row sum in 116 of the 164 cells and the printed
-  `TOT` cell in 45 (the 45 are the 2019-20 and 2020-21 period-row defect, in
-  which the `TOT` cells are right and the period rows are wrong); in 3 it
+  `TOT` cell in 45 (the period-row defect, in which the
+  `TOT` cells are right and the period rows are wrong: 41 in 2019-20 and
+  2020-21, three in 2021-22 and one in 2024-25); in 3 it
   matches neither (2019020168, one SH shot each for three players).
 - In 2021-22 to 2024-25, PL reproduces the period rows in 110 of the 114
   bad cells.

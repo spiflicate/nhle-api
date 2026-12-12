@@ -41,7 +41,7 @@ SS by season:
 
 Verdict: document. A correction rule isn't clean, because the strength of a shot at a penalty boundary differs even in the JSON (2013020769).
 
-### SS-B: a player's period row prints a shot its strength cells don't account for
+### SS-B: a player's period row has an extra count in a strength cell
 
 2019-20 to 2022-23, 21 games. In all 54 affected rows the row's total equals PL and the JSON, and **the strength cells contain an extra count**. In 2020020004, Larsson's period-2 and McDavid's period-3 rows each print one EV shot and zero total shots. PL and the JSON record zero for each player in that period. Other examples: 2019020135, 2019020225.
 
