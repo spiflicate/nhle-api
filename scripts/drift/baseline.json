@@ -9114,6 +9114,7 @@
       "$.goals[].onIce.away[]": "number",
       "$.goals[].onIce.home": "array",
       "$.goals[].onIce.home[]": "number",
+      "$.goals[].penaltyShot": "null",
       "$.goals[].period": "string",
       "$.goals[].scorer": "string",
       "$.goals[].strength": "string",
@@ -9177,7 +9178,8 @@
       "$.times.start.local": "string",
       "$.times.start.utc": "string",
       "$.times.start.zone": "string",
-      "$.venue": "string"
+      "$.venue": "string",
+      "$.warnings": "array"
    },
    "reports.gameSummary (raw)": {
       "$": "string"
@@ -9199,7 +9201,8 @@
       "$.data[].teamId": "number",
       "$.gameId": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.shifts (raw)": {
       "$": "object",

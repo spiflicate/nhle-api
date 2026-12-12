@@ -57,6 +57,30 @@ export function sweaterNumber(
 }
 
 /**
+ * A printed clock or duration, `M:SS` to `MMM:SS` (totals such as a team's
+ * time on ice run past 59 minutes), in seconds.
+ */
+export function clockSeconds(
+   text: string | undefined,
+   where: string,
+): number {
+   const match =
+      text === undefined ? null : /^(\d{1,3}):([0-5]\d)$/.exec(text);
+   if (!match) throw new ParseError(`Invalid clock "${text}" in ${where}`);
+   return Number(match[1]) * 60 + Number(match[2]);
+}
+
+/**
+ * The length of `period` in `gameId`, in seconds: 20 minutes, except a
+ * regular-season or preseason overtime, which is 5. Game IDs encode the
+ * game type in digits 5-6 (`02` regular season, `03` playoffs).
+ */
+export function periodSeconds(gameId: number, period: number): number {
+   const playoffs = Math.trunc(gameId / 1e4) % 100 === 3;
+   return period > 3 && !playoffs ? 300 : 1200;
+}
+
+/**
  * The NHL player ID of the `teamId` player wearing `sweaterNumber`, from the
  * game's JSON roster. An unmapped or ambiguous number is a ParseError, never
  * a guess.

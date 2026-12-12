@@ -277,7 +277,11 @@ export async function gameTimes(
  * Read the full Game Summary (GS): teams/score, times, attendance/venue,
  * goals, penalties, period/strength totals, goalies, officials and stars.
  * Names and sweater numbers are as printed, without synthetic player IDs.
- * `raw: true` returns GS HTML without parsing or a boxscore lookup.
+ * Figures the sheet prints that contradict each other (goals listed vs the
+ * score, period rows vs the TOT row, goalie lines vs the other team's goals
+ * and shots or the strength times) are returned as printed and listed in
+ * `warnings`. `raw: true` returns GS HTML without parsing or a boxscore
+ * lookup. {@link gameTimes} reads only the header and has no `warnings`.
  */
 export function gameSummary(
    gameId: GameId,
@@ -382,7 +386,11 @@ async function summaryReport(
  * unless `playByPlay` is supplied. Raw mode fetches only TH and TV, returning
  * `{ home, away }` HTML. Missing reports return the client's error; unreadable
  * rows or ambiguous/unmapped sweaters return a ParseError, not partial data.
- * Rows are preserved in report order (home then away), including duplicates.
+ * A shift whose clocks contradict each other (it ends before it starts or
+ * after its period, or its duration isn't end minus start) is returned as
+ * printed and listed in `warnings`. A regular-season overtime is 5 minutes,
+ * a playoff one 20. Rows are preserved in report order (home then away),
+ * including duplicates.
  */
 export function shifts(
    gameId: GameId,

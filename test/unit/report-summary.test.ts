@@ -30,6 +30,20 @@ function parsed(html = FIXTURE): GameSummary {
    return result.data;
 }
 
+function parseFixture(
+   file: string,
+   game: number,
+   start: string,
+): GameSummary {
+   const html = readFileSync(
+      new URL(`../fixtures/reports/${file}`, import.meta.url),
+      'utf8',
+   );
+   const result = parseGameSummary(game, html, new Date(start));
+   if (!result.success) throw result.error;
+   return result.data;
+}
+
 describe('Game Summary parser', () => {
    it('matches the checked-in drift baseline from the saved GS fixture', () => {
       expect(shapeOf(parsed())).toEqual(baseline['reports.gameSummary']);
@@ -62,6 +76,7 @@ describe('Game Summary parser', () => {
          team: 'CHI',
          scorer: '20 R.GREENE(1)',
          assists: ['26 A.MANGIAPANE(1)', '14 K.KORCHINSKI(1)'],
+         penaltyShot: null,
          onIce: {
             away: [6, 7, 14, 21, 40, 79],
             home: [6, 14, 20, 22, 26, 30],
@@ -157,6 +172,134 @@ describe('Game Summary parser', () => {
       expect(goal?.time).toBe('');
       expect(goal?.strength).toBe('');
    });
+   it('has no warnings for a consistent sheet, a shootout or a game in progress', () => {
+      expect(parsed().warnings).toEqual([]);
+      for (const [file, game, start] of [
+         ['GS020187-live-0422.HTM', 2026020187, '2026-10-27T01:30:00Z'],
+         ['GS020185-live-2251.HTM', 2026020185, '2026-10-26T23:00:00Z'],
+         ['GS020185-live-2316.HTM', 2026020185, '2026-10-26T23:00:00Z'],
+      ] as const) {
+         expect(parseFixture(file, game, start).warnings).toEqual([]);
+      }
+   });
+   it('reports both real team-time discrepancies on the 2019 opening-night sheet', () => {
+      expect(
+         parseFixture(
+            'GS020001-2019-empty-net.HTM',
+            2019020001,
+            '2019-10-02T23:00:00Z',
+         ).warnings,
+      ).toEqual([
+         "The away goalies' even-strength times don't add up to 45:50",
+         "The home goalies' even-strength times don't add up to 45:50",
+      ]);
+   });
+   it('warns separately when both goalie counts disagree with the other team', () => {
+      const total = FIXTURE.indexOf('TEAM TOTALS&nbsp;');
+      const warnings = parsed(
+         FIXTURE.slice(0, total) +
+            FIXTURE.slice(total).replace('>1-6</td>', '>2-7</td>'),
+      ).warnings;
+      expect(warnings).toContain(
+         'The away goalies face 2 goals in period 1, the other team has 1',
+      );
+      expect(warnings).toContain(
+         'The away goalies face 7 shots in period 1, the other team has 6',
+      );
+   });
+   it.each([
+      [
+         'a TOT row that is not the sum of the periods',
+         ['rborder">34</td>', 'rborder">35</td>'],
+         [
+            "The away team's periods don't add up (shots: 34 vs 35)",
+            'The home goalies face 34 shots in period TOT, the other team has 35',
+         ],
+      ],
+      [
+         'a score that does not match the goals',
+         ['font-weight:bold">3</td>', 'font-weight:bold">4</td>'],
+         [
+            'The away team has 3 listed goals for a score of 4',
+            "The away team's score (4) doesn't match its total goals (3)",
+         ],
+      ],
+      [
+         'a goal credited to the wrong team',
+         ['>CHI</td>', '>FLA</td>'],
+         [
+            'The away team has 4 listed goals for a score of 3',
+            'The away team has 3 listed goals in period 1, 2 in its period row',
+            'The home team has 1 listed goals for a score of 2',
+            'The home team has 0 listed goals in period 1, 1 in its period row',
+         ],
+      ],
+      [
+         "goalie lines that don't add up",
+         ['bborder + rborder">1-6</td>', 'bborder + rborder">1-7</td>'],
+         ["The away goalies' period 1 lines don't add up (shots: 7 vs 6)"],
+      ],
+      [
+         'an even-strength TOT that is not the sum of its rows',
+         ['>2-10/44:13<', '>2-10/44:14<'],
+         [
+            "The away team's even-strength times don't add up to 44:14",
+            "The away goalies' even-strength time (44:13) doesn't match the strength summary",
+         ],
+      ],
+   ])(
+      'returns %s as printed, with warnings',
+      (_name, [from, to], expected) => {
+         const html = FIXTURE.replace(from ?? '', to ?? '');
+         expect(html).not.toBe(FIXTURE);
+         expect(parsed(html).warnings).toEqual(expected);
+      },
+   );
+   it.each([
+      [
+         'a missed penalty shot',
+         'GS020150-missed-penalty-shot.HTM',
+         2026020150,
+         '2026-10-21T02:00:00Z',
+         {
+            number: null,
+            period: '2',
+            time: '16:55',
+            strength: 'PP-PS',
+            team: 'CAR',
+            scorer: '20 S.AHO',
+            assists: [],
+            penaltyShot: 'missed' as const,
+            onIce: { away: [20], home: [31] },
+         },
+      ],
+      [
+         'a scored penalty shot',
+         'GS020001-2023-penalty-shot.HTM',
+         2023020001,
+         '2023-10-10T21:30:00Z',
+         {
+            number: 5,
+            period: '3',
+            time: '3:07',
+            strength: 'EV-PS',
+            team: 'TBL',
+            scorer: '38 B.HAGEL(1)',
+            assists: [],
+            penaltyShot: 'scored' as const,
+            onIce: { away: [74], home: [38] },
+         },
+      ],
+   ])(
+      'reads %s, whose outcome spans the assist columns',
+      (_name, file, game, start, expected) => {
+         const summary = parseFixture(file, game, start);
+         expect(
+            summary.goals.filter((goal) => goal.penaltyShot !== null),
+         ).toEqual([expected]);
+         expect(summary.warnings).toEqual([]);
+      },
+   );
    it('fails on a report printed for another game', () => {
       const result = parseGameSummary(
          GAME,

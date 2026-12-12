@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import {
    type GameSummary,
    type GameSummaryOptions,
@@ -20,6 +21,9 @@ import {
    ParseError,
    ValidationError,
 } from '#/errors/index.ts';
+import historicalRoster from '../fixtures/reports/2008021076-roster.json' with {
+   type: 'json',
+};
 
 const GAME = 2024020010;
 const ROSTER: ShiftRoster = {
@@ -100,14 +104,75 @@ describe('HTML shift parsing', () => {
       ['missing summary', report().replace('<td>SHF</td>', '')],
       ['missing duration', report().replace('<td>00:10</td>', '')],
       ['invalid clock', report(row('1', '0:60'))],
-      ['reversed clock', report(row('1', '1:00'))],
-      ['inconsistent duration', report(row('1', '0:00', '0:10', '00:09'))],
       ['invalid period', report(row('SO'))],
       ['unreadable heading', report().replace('9 INVENTED', 'INVENTED')],
    ])('fails explicitly for %s', (_name, html) => {
       const result = parseShifts(GAME, html, report(), ROSTER);
       expect(result.success).toBeFalse();
       if (!result.success) expect(result.error).toBeInstanceOf(ParseError);
+   });
+   it('has no warnings for consistent shifts', () => {
+      expect(parsed().warnings).toEqual([]);
+   });
+   it('returns the four inconsistent shifts printed for game 2008021076', () => {
+      const sheet = (code: string) =>
+         readFileSync(
+            new URL(
+               `../fixtures/reports/${code}021076-2008.HTM`,
+               import.meta.url,
+            ),
+            'utf8',
+         );
+      const result = parseShifts(
+         historicalRoster.id,
+         sheet('TH'),
+         sheet('TV'),
+         historicalRoster,
+      );
+      if (!result.success) throw result.error;
+      expect(result.data.warnings).toEqual([
+         'Shift 4 of #1 (away) lasts 05:00, not 00:00-00:00',
+         'Shift 26 of #4 (away) ends before it starts (04:47-00:00)',
+         'Shift 20 of #12 (away) ends before it starts (04:47-00:00)',
+         'Shift 30 of #39 (away) ends before it starts (04:47-00:00)',
+      ]);
+   });
+   it.each([
+      [
+         'a shift that ends before it starts',
+         row('1', '1:00 / 19:00', '0:10 / 19:50', '00:50'),
+         'Shift 1 of #9 (home) ends before it starts (01:00-00:10)',
+      ],
+      [
+         'a duration that is not end minus start',
+         row('1', '0:00 / 20:00', '0:10 / 19:50', '00:09'),
+         'Shift 1 of #9 (home) lasts 00:09, not 00:00-00:10',
+      ],
+      [
+         'a shift that ends after its period',
+         row('1', '19:50 / 0:10', '20:10 / 0:00', '00:20'),
+         'Shift 1 of #9 (home) ends at 20:10, after the end of period 1',
+      ],
+      [
+         'a regular-season overtime shift past five minutes',
+         row('OT', '4:50 / 0:10', '5:10 / 0:00', '00:20'),
+         'Shift 1 of #9 (home) ends at 05:10, after the end of period 4',
+      ],
+   ])('returns %s as printed, with a warning', (_name, shift, message) => {
+      const result = parsed(report(shift));
+      expect(result.total).toBe(2);
+      expect(result.warnings).toEqual([message]);
+   });
+   it('allows a 20-minute overtime in the playoffs', () => {
+      const playoffGame = 2024030111;
+      const result = parseShifts(
+         playoffGame,
+         report(row('OT', '4:50 / 15:10', '19:10 / 0:50', '14:20')),
+         report(),
+         { ...ROSTER, id: playoffGame },
+      );
+      if (!result.success) throw result.error;
+      expect(result.data.warnings).toEqual([]);
    });
    it('rejects unmapped and ambiguous sweaters rather than returning a partial game', () => {
       for (const rosterSpots of [
