@@ -30,6 +30,7 @@
       "scripts/drift/*.ts",
       "scripts/discover/*.ts",
       "scripts/gs-capture/*.ts",
+      "scripts/investigate/**/*.ts",
       "../untitled folder/errors.ts",
       "../untitled folder/val.ts"
    ],
