@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Migration
+
+- `SummaryGoal.number` can now be `null` for a missed penalty shot. Skip entries with `goal.number === null` before using the number in arithmetic or counting goals. Code constructing `SummaryGoal` objects must also set `penaltyShot` (`null` for ordinary goals).
+
 ### Added
 
 - `stats.season.getActiveSeason()` for the season and game type the stats site currently shows (`/componentSeason`), typed as `ActiveSeason`

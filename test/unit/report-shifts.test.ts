@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import {
    type GameSummary,
    type GameSummaryOptions,
@@ -20,6 +21,9 @@ import {
    ParseError,
    ValidationError,
 } from '#/errors/index.ts';
+import historicalRoster from '../fixtures/reports/2008021076-roster.json' with {
+   type: 'json',
+};
 
 const GAME = 2024020010;
 const ROSTER: ShiftRoster = {
@@ -109,6 +113,29 @@ describe('HTML shift parsing', () => {
    });
    it('has no warnings for consistent shifts', () => {
       expect(parsed().warnings).toEqual([]);
+   });
+   it('returns the four inconsistent shifts printed for game 2008021076', () => {
+      const sheet = (code: string) =>
+         readFileSync(
+            new URL(
+               `../fixtures/reports/${code}021076-2008.HTM`,
+               import.meta.url,
+            ),
+            'utf8',
+         );
+      const result = parseShifts(
+         historicalRoster.id,
+         sheet('TH'),
+         sheet('TV'),
+         historicalRoster,
+      );
+      if (!result.success) throw result.error;
+      expect(result.data.warnings).toEqual([
+         'Shift 4 of #1 (away) lasts 05:00, not 00:00-00:00',
+         'Shift 26 of #4 (away) ends before it starts (04:47-00:00)',
+         'Shift 20 of #12 (away) ends before it starts (04:47-00:00)',
+         'Shift 30 of #39 (away) ends before it starts (04:47-00:00)',
+      ]);
    });
    it.each([
       [

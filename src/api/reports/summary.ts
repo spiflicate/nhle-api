@@ -179,7 +179,10 @@ function time(value: string | null, where: string): number {
  * sheet doesn't print yet (a game in progress) are skipped. Only the
  * printed figures are compared; nothing here reads the JSON feeds.
  */
-function checkSummary(summary: Omit<GameSummary, 'warnings'>): void {
+function checkSummary(
+   summary: Omit<GameSummary, 'warnings'>,
+   teamCodes: Record<Side, string>,
+): void {
    const { byPeriod, evenStrength, powerPlays, goalies } = summary;
    const goals = summary.goals.filter(
       (goal) => goal.penaltyShot !== 'missed',
@@ -188,17 +191,29 @@ function checkSummary(summary: Omit<GameSummary, 'warnings'>): void {
       away: summary.awayTeam.score,
       home: summary.homeTeam.score,
    };
-   consistent(
-      goals.length === score.away + score.home,
-      `${goals.length} goals are listed for a ${score.away}-${score.home} score`,
-   );
-   const wonShootout = (side: Side) =>
-      goals.some((goal) => goal.period === 'SO') &&
-      score[side] > score[opponent(side)];
+   for (const goal of goals)
+      consistent(
+         goal.team === teamCodes.away || goal.team === teamCodes.home,
+         `Goal ${goal.number} lists an unknown team (${goal.team})`,
+      );
    const strengthSeconds = (rows: SummaryStrength[], where: string) =>
       rows.reduce((acc, row) => acc + time(row.time, where), 0);
    for (const side of SIDES) {
+      const listed = goals.filter((goal) => goal.team === teamCodes[side]);
+      consistent(
+         listed.length === score[side],
+         `The ${side} team has ${listed.length} listed goals for a score of ${score[side]}`,
+      );
       const periods = byPeriod[side].filter((row) => row.period !== 'TOT');
+      for (const period of periods) {
+         const count = listed.filter(
+            (goal) => goal.period === period.period,
+         ).length;
+         consistent(
+            count === period.goals,
+            `The ${side} team has ${count} listed goals in period ${period.period}, ${period.goals} in its period row`,
+         );
+      }
       const total = byPeriod[side].find((row) => row.period === 'TOT');
       if (total) {
          consistentTotal(
@@ -208,7 +223,9 @@ function checkSummary(summary: Omit<GameSummary, 'warnings'>): void {
             `The ${side} team's periods`,
          );
          consistent(
-            score[side] === total.goals + (wonShootout(side) ? 1 : 0),
+            score[side] ===
+               total.goals +
+                  (listed.some((goal) => goal.period === 'SO') ? 1 : 0),
             `The ${side} team's score (${score[side]}) doesn't match its total goals (${total.goals})`,
          );
       }
@@ -236,20 +253,6 @@ function checkSummary(summary: Omit<GameSummary, 'warnings'>): void {
          powerPlay: strengthSeconds(powerPlays[side], where),
          shortHanded: strengthSeconds(powerPlays[opponent(side)], where),
       });
-   }
-   for (const period of byPeriod.away) {
-      if (period.period === 'TOT') continue;
-      const listed = goals.filter(
-         (goal) => goal.period === period.period,
-      ).length;
-      const printed =
-         period.goals +
-         (byPeriod.home.find((row) => row.period === period.period)
-            ?.goals ?? 0);
-      consistent(
-         listed === printed,
-         `${listed} goals are listed in period ${period.period}, ${printed} in the period rows`,
-      );
    }
 }
 
@@ -291,11 +294,13 @@ function checkGoalies(
          `The ${side} goalies' period ${cell.period} lines`,
       );
       const period = against.find((row) => row.period === cell.period);
-      if (period)
-         consistent(
-            period.goals === cell.goals && period.shots === cell.shots,
-            `The ${side} goalies face ${cell.goals}-${cell.shots} in period ${cell.period}, the other team has ${period.goals}-${period.shots}`,
-         );
+      if (period) {
+         for (const stat of ['goals', 'shots'] as const)
+            consistent(
+               period[stat] === cell[stat],
+               `The ${side} goalies face ${cell[stat]} ${stat} in period ${cell.period}, the other team has ${period[stat]}`,
+            );
+      }
    });
    for (const key of Object.keys(
       TIME_LABELS,
@@ -570,7 +575,13 @@ export function parseGameSummary(
          },
          stars,
       };
-      checkSummary(summary);
+      const scoringHeaders = rows(scoring)[0];
+      const teamCode = (column: number) =>
+         required(scoringHeaders?.[column], 'on-ice heading').replace(
+            /\s+on ice$/i,
+            '',
+         );
+      checkSummary(summary, { away: teamCode(8), home: teamCode(9) });
       return summary;
    });
 }
