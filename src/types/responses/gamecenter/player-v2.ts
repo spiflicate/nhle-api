@@ -237,7 +237,7 @@ export interface PlayerTeamRoster {
 /** A team in `home.last10Games.games`. */
 export interface PlayerHomeLast10Team {
    teamId: number;
-   abbrev: TeamAbbrev;
+   abbrev: LocalizedText;
    logos: ThemedLogos;
 }
 
