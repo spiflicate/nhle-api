@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `gc.player.v2.home` now types team abbreviations in `last10Games.games` as localized text. Use `game.opponent.abbrev.default` for the opponent and `game.team?.abbrev.default` for the player's team, which can be present for skaters as well as goalies (#66)
 - `reports.gameSummary` no longer fails on a game with a penalty shot, whose outcome the sheet prints across the two assist columns. Each such entry has `penaltyShot: 'scored' | 'missed'` (null for every other goal) and no assists; a missed one has `number: null` and isn't counted as a goal. `SummaryGoal.number` is now `number | null`
 
 ## [0.8.0] - 2026-11-12
