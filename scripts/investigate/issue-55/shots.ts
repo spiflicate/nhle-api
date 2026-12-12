@@ -8,7 +8,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parsePlayByPlay } from '#/api/reports/play-by-play.ts';
-import { parseShotSummary } from '#/api/reports/shot-summary.ts';
+import {
+   parseShotSummary,
+   type ShotSummaryTeam,
+} from '#/api/reports/shot-summary.ts';
 import { CACHE_DIR, sampleGames } from './sample.ts';
 import { loadRoster } from './survey.ts';
 
@@ -19,6 +22,21 @@ interface Cell {
 
 /** key: `side|period|strength` (team) or `side|period|strength|sweater` */
 type Tally = Map<string, Cell>;
+
+export function sumPlayerShots(
+   team: ShotSummaryTeam,
+   period: number,
+   strength: 'EV' | 'PP' | 'SH',
+): Cell {
+   const sum = { goals: 0, shots: 0 };
+   for (const player of team.players) {
+      const row = player.periods.find((entry) => entry.period === period);
+      if (!row) continue;
+      sum.goals += row[strength].goals;
+      sum.shots += row[strength].shots;
+   }
+   return sum;
+}
 
 function bump(tally: Tally, key: string, goal: boolean): void {
    const cell = tally.get(key) ?? { goals: 0, shots: 0 };
@@ -104,7 +122,12 @@ export function jsonShots(gameId: number): PlShots | null {
       const owner = p.details?.eventOwnerTeamId;
       const shooter =
          p.details?.shootingPlayerId ?? p.details?.scoringPlayerId;
-      if (!code || owner === undefined || p.periodDescriptor.number > 4)
+      if (
+         !code ||
+         owner === undefined ||
+         (p.periodDescriptor.number > 4 &&
+            !isPlayoffPeriod(gameId, p.periodDescriptor.number))
+      )
          continue;
       const side = owner === d.awayTeam.id ? 'away' : 'home';
       const mine = Number(code[side === 'away' ? 1 : 2]);

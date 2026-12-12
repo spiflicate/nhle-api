@@ -35,11 +35,11 @@ repo and not committed). Fetching was sequential with a 250 ms delay.
    about 40-75% of games from 2021-22 until **2025-01-07** (2024-25 game
    648). From 2024020649 on, and in every 2025-26 and 2026-27 game
    checked, there are none. Nothing before 2019-20.
-2. In that window, **the period rows are right and the `TOT` strength
-   cells carry an extra count.** The extra count is in the `TOT` row only:
+2. In that window, **the usual discrepancy is an extra count in a `TOT` strength
+   cell.** In those cases the extra count is in the `TOT` row only:
    the `TOT` row's own total cell, the team table, the PL and the JSON all
    agree with the period rows.
-3. A *different* defect sits in 2019-20 and 2020-21: a **period row** has
+3. A *different* defect is most common in 2019-20 and 2020-21: a **period row** has
    an extra count in one strength cell (its EV + PP + SH exceeds its own
    total cell). There, the `TOT` row's cells are sometimes right and
    sometimes carry the same extra count. The parser already reports this
@@ -211,24 +211,19 @@ the `TOT` row's PP or SH cells are shots at 5v5 in both sources).
 **Keep ignoring the `TOT` strength cells; do not warn per player; do not
 expose the printed values.**
 
-- From 2021-22 on, the derived totals are the right ones in every case
-  checked (110 of 114 cells, the other 4 are period-row strays)
-  and the printed cells are never the better figure. Exposing them next to
-  the derived ones would hand consumers a figure that contradicts the
-  `TOT` row's own total in about two thirds of games for four seasons, to
-  no benefit. For 2019-20 and 2020-21 the problem is in the period rows,
-  where neither source is clean; that is already reported through
-  `warnings`.
+- From 2021-22 on, PL agreed with the derived value in 110 of the 114
+  cells where it supported one figure over the other. The printed `TOT`
+  value was right in the other four: three in 2021-22 and one in 2024-25.
+  Prefer the period sum by default; a caller investigating a particular
+  discrepancy should check the play-by-play.
 - A warning for each stray (about two thirds of the games from 2021-22 to
   early 2025) would make `warnings` non-empty for most games in those
-  seasons, without telling the caller anything they can act on, since the
-  parsed data is already correct. `warnings` is for figures that make the
-  parsed data uncertain.
+  seasons. A difference alone does not identify which figure is wrong.
 - Documentation: replace the note in `src/api/reports/shot-summary.ts`
   ("sometimes wrong in published reports ... roughly one player per game")
   with the measured scope: affects reports for games from about 2020-21 to
   2025-01-07, 1-9 players per affected game, the `TOT` row's own EV + PP + SH
-  does not add up to its total cell, the period rows are correct, and
+  does not add up to its total cell, the period sum usually agrees with PL, and
   the 2019-20 and 2020-21 period-row defect is a separate one that the
   parser already warns about.
 - Optional, if the project wants a regression signal: an assertion in

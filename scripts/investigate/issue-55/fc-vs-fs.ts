@@ -24,8 +24,8 @@ for (const id of process.argv.slice(2).map(Number)) {
       let w = 0,
          t = 0;
       for (const z of pl.values()) {
-         w += z[0] + z[2] + z[4];
-         t += z[1] + z[3] + z[5];
+         w += z.total.won;
+         t += z.total.total;
       }
       console.log(`PL (away won/total): ${w}/${t}`);
    }

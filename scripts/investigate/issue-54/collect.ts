@@ -15,6 +15,7 @@ import {
 } from '#/api/reports/html.ts';
 import { parsePlayByPlay } from '#/api/reports/play-by-play.ts';
 import type { ShiftRoster } from '#/api/reports/shifts.ts';
+import { reports } from '#/index.ts';
 import {
    CACHE_DIR,
    type Cells,
@@ -24,7 +25,6 @@ import {
    type GameRecord,
    jsonUrl,
    type PlayerRecord,
-   reportUrl,
    rng,
    STRENGTHS,
    type Strength,
@@ -376,13 +376,19 @@ async function processGame(
    season: number,
    kind: 2 | 3,
 ): Promise<GameRecord | null> {
-   const ssHtml = await cached(`ss/${gameId}.htm`, reportUrl('SS', gameId));
+   const ssHtml = await cached(
+      `ss/${gameId}.htm`,
+      reports.url(gameId, 'SS'),
+   );
    if (!ssHtml) return null;
    const jsonText = await cached(`json/${gameId}.json`, jsonUrl(gameId));
    if (!jsonText) return null;
    const json = JSON.parse(jsonText) as JsonGame;
    if (json.gameState !== 'OFF' && json.gameState !== 'FINAL') return null;
-   const plHtml = await cached(`pl/${gameId}.htm`, reportUrl('PL', gameId));
+   const plHtml = await cached(
+      `pl/${gameId}.htm`,
+      reports.url(gameId, 'PL'),
+   );
    if (!plHtml) return null;
    try {
       return await analyse(gameId, season, kind, json, ssHtml, plHtml);

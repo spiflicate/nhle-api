@@ -72,12 +72,6 @@ export async function cached(
    return null;
 }
 
-export function reportUrl(kind: 'SS' | 'PL', gameId: number): string {
-   const season = Math.floor(gameId / 1_000_000);
-   const number = String(gameId % 1_000_000).padStart(6, '0');
-   return `https://www.nhl.com/scores/htmlreports/${season}${season + 1}/${kind}${number}.HTM`;
-}
-
 export const jsonUrl = (gameId: number): string =>
    `https://api-web.nhle.com/v1/gamecenter/${gameId}/play-by-play`;
 

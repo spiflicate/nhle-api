@@ -8,7 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseShotSummary } from '#/api/reports/shot-summary.ts';
 import { CACHE_DIR, sampleGames } from './sample.ts';
-import { jsonShots, plShots } from './shots.ts';
+import { jsonShots, plShots, sumPlayerShots } from './shots.ts';
 import { loadRoster } from './survey.ts';
 
 const ids =
@@ -29,16 +29,7 @@ for (const id of ids) {
       for (const p of team.periods) {
          for (const s of ['EV', 'PP', 'SH'] as const) {
             const row = p[s];
-            const sum = team.players.reduce(
-               (a, pl2) => {
-                  const r = pl2.periods.find((q) => q.period === p.period);
-                  return {
-                     goals: a.goals + (r?.[s].goals ?? 0),
-                     shots: a.shots + (r?.[s].shots ?? 0),
-                  };
-               },
-               { goals: 0, shots: 0 },
-            );
+            const sum = sumPlayerShots(team, p.period, s);
             if (row.goals === sum.goals && row.shots === sum.shots)
                continue;
             const key = `${side}|${p.period}|${s}`;

@@ -41,6 +41,7 @@ export function sampleGames(perSeason: number): number[] {
          ids.push(season * 1e6 + 30000 + code);
       }
    }
+   if (!ids.includes(2020020004)) ids.push(2020020004);
    return ids;
 }
 

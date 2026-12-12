@@ -78,7 +78,7 @@ PL on-ice vs PL column: 19/10,498 shots and 30/10,260 faceoffs differ (12 faceof
 
 - 2010020001 shots at 16:05, 16:07 after a 14:02 minor: JSON 5v4, PL on-ice 5v5, column EV, SS 5v5. Report right.
 - 2012020041 p1 03:04 shot: JSON/PL on-ice 4v5, column EV, SS 5v5. Report follows column.
-- 2015020346 p4 04:46 (minor at 02:45): JSON/PL on-ice 4v4, column EV, SS 3v3. **Unresolved.** Same in 2018020062 (five OT shots), 2015020287, 2021021143, 2026020016, 2026020129. Class is the same, only 4v4 vs 3v3. 4v4 is probably what was on the ice; SS seems to use the nominal 3v3.
+- 2015020346 p4 04:46 (minor at 02:45): JSON/PL on-ice 4v4, column EV, SS 3v3. The [home shifts](https://www.nhl.com/scores/htmlreports/20152016/TH020346.HTM) place PIT #13, #28, #58 and #87 on ice with goalie #37; the [visitor shifts](https://www.nhl.com/scores/htmlreports/20152016/TV020346.HTM) place EDM #2, #14, #16 and #67 on ice with goalie #39. **Trust 4v4 for the actual skaters** and 3v3 only as the SS label. The same label disagreement occurs in 2018020062 (five OT shots), 2015020287, 2021021143, 2026020016 and 2026020129; shifts were not checked for those games.
 
 ### SS vs the sources (label table mismatches in games; EV/PP/SH totals vs PL column in team-games)
 
@@ -206,7 +206,7 @@ SS player rows don't add up to team rows in 9/10 sampled 2019-20 games (0-3 per 
 
 ## Unresolved
 
-- OT 4v4 (JSON, PL on-ice) vs 3v3 (SS, FS).
+- Whether the shift-confirmed OT 4v4 finding for 2015020346 holds in the other games with a 3v3 report label.
 - One shot missing from SS in 3 team-games.
 - About 60% of pre-2019 JSON-vs-PL strength differences are not near a penalty edge (2009020029, 2009021102, 2010020610).
 - SS/FS bucket of penalty shots whose column is not EV.

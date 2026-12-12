@@ -10,13 +10,13 @@ import {
    writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { reports } from '#/index.ts';
 
 export const CACHE_DIR =
    process.env.ISSUE53_CACHE ??
    '/private/tmp/claude-501/s/547449843780/scratchpad/issue-53-cache';
 
 const DELAY_MS = 250;
-const REPORT_BASE = 'https://www.nhl.com/scores/htmlreports';
 const API_BASE = 'https://api-web.nhle.com/v1/gamecenter';
 
 export const REPORT_CODES = [
@@ -56,31 +56,25 @@ async function politeFetch(url: string): Promise<string | null> {
       }
       await Bun.sleep(1000 * (attempt + 1));
    }
-   return null;
+   throw new Error(`Unable to fetch ${url} after 3 attempts`);
 }
 
-/** Cached body, or null when the server has none (a `.404` marker is kept). */
+/** Older `.404` markers also represented transient errors; recheck those once. */
 async function cached(file: string, url: string): Promise<string | null> {
    const path = join(CACHE_DIR, file);
    if (existsSync(path)) return readFileSync(path, 'utf8');
-   if (existsSync(`${path}.404`)) return null;
+   if (existsSync(`${path}.not-found`)) return null;
    const body = await politeFetch(url);
-   if (body === null) writeFileSync(`${path}.404`, '');
+   if (body === null) writeFileSync(`${path}.not-found`, '');
    else writeFileSync(path, body);
    return body;
-}
-
-export function reportUrl(gameId: number, code: ReportCode): string {
-   const year = Math.trunc(gameId / 1e6);
-   const number = String(gameId % 1e6).padStart(6, '0');
-   return `${REPORT_BASE}/${year}${year + 1}/${code}${number}.HTM`;
 }
 
 export function getReport(
    gameId: number,
    code: ReportCode,
 ): Promise<string | null> {
-   return cached(`${gameId}-${code}.htm`, reportUrl(gameId, code));
+   return cached(`${gameId}-${code}.htm`, reports.url(gameId, code));
 }
 
 export function getJson(
