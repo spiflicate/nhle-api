@@ -237,7 +237,7 @@ export interface PlayerTeamRoster {
 /** A team in `home.last10Games.games`. */
 export interface PlayerHomeLast10Team {
    teamId: number;
-   abbrev: TeamAbbrev;
+   abbrev: LocalizedText;
    logos: ThemedLogos;
 }
 
@@ -265,6 +265,8 @@ export interface PlayerHomeLast10Game {
    /** `YYYY-MM-DD` */
    gameDate: string;
    isHome: boolean;
+   /** The player's team for this game, when provided. */
+   team?: PlayerHomeLast10Team;
    opponent: PlayerHomeLast10Team;
    gameCenterLink: string;
    badges: PlayerHomeLast10Badges;
@@ -273,8 +275,6 @@ export interface PlayerHomeLast10Game {
    assists?: number;
    points?: number;
    // goalies
-   /** The goalie's own team. */
-   team?: PlayerHomeLast10Team;
    /** Missing when the goalie got no decision. */
    decision?: PlayerGameDecision;
    savePctg?: number;
