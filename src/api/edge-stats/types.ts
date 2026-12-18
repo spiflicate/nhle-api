@@ -17,7 +17,11 @@ import type { APIResult } from '#/client/types.ts';
 /** List response returned by every Stats API list endpoint */
 export interface PaginatedData<T> {
    data: T[];
-   /** Number of rows matching the query, before `limit` */
+   /**
+    * Number of rows matching the query, before `limit`. Report endpoints
+    * stop at 10000: a `total` of exactly 10000 may mean more rows match,
+    * and rows past the 10000th can't be read (docs/STATS_API_QUIRKS.md)
+    */
    total: number;
 }
 
@@ -409,48 +413,73 @@ export interface GlossaryEntry {
 
 /**
  * Query parameters for Stats API list endpoints
+ *
+ * Report endpoints (`getStats*`) accept only `cayenneExp`, `factCayenneExp`,
+ * `sort`, `isAggregate`, `isGame`, `start` and `limit`; the report functions
+ * rewrite these into the exact form the endpoints require (see
+ * `src/api/edge-stats/query.ts`). Other parameters are sent as given and
+ * rejected by report endpoints with `Unsupported request (PARAM)`.
  */
 export interface StatsQueryParams extends Record<string, unknown> {
    /**
-    * Cayenne expression for filtering. Skater and goalie reports fail
-    * (HTTP 500) without one, so the report functions send an empty
-    * expression when none is given.
+    * Cayenne expression for filtering. Report endpoints require a season
+    * (`seasonId=20242025`, or a `seasonId<=`/`seasonId>=` range) or a
+    * `gameDate` range, and only accept conditions joined with `and`; the
+    * report functions put them in the order the endpoints require.
+    * Report endpoints reject `playerId`, `gameId` and `teamId` filters;
+    * filter teams by `franchiseId`.
     */
    cayenneExp?: string;
 
-   /** Sort field, or a JSON array of `{property, direction}` */
+   /**
+    * Sort field, or a JSON array of `{property, direction}`. On reports the
+    * row id (`playerId`, `teamId`, or `franchiseId` when aggregating team
+    * reports) is added as the last key, and is the only key when none is
+    * given.
+    */
    sort?: string;
 
-   /** Sort direction: 'asc' or 'desc' */
+   /** Sort direction for a plain `sort` field: 'asc' (default) or 'desc' */
    dir?: 'asc' | 'desc';
 
-   /** Number of results to return; -1 returns all results */
+   /**
+    * Number of results to return. Reports accept 1-100 (default 100) and
+    * reject -1; page with `start` to read more rows.
+    */
    limit?: number;
 
-   /** Starting index for pagination */
+   /**
+    * Starting index; on reports a multiple of `limit` (default 0), below
+    * 10000
+    */
    start?: number;
 
-   /** Include related data, e.g. 'logos' on teams */
+   /** Include related data, e.g. 'logos' on teams (not on reports) */
    include?: string;
 
-   /** Exclude certain fields */
+   /** Exclude certain fields (not on reports) */
    exclude?: string;
 
    /** Cayenne expression applied to the underlying facts (e.g. gamesPlayed>=10) */
    factCayenneExp?: string;
 
-   /** Aggregate rows across seasons and teams */
+   /** Aggregate rows across seasons and teams (default false) */
    isAggregate?: boolean;
 
-   /** Return one row per game */
+   /** Return one row per game (default false) */
    isGame?: boolean;
 }
 
 /** Convenience filters for the `getStatsWithFilters` functions */
 export interface StatsFilters {
+   /** Season id, e.g. 20242025; sent as a one-season range */
    seasonId?: string | number;
    gameTypeId?: number;
+   /** Team filter for reports (`teamId` is rejected) */
+   franchiseId?: number;
+   /** @deprecated Report endpoints reject `playerId` filters since December 2026 */
    playerId?: number;
+   /** @deprecated Report endpoints reject `teamId` filters since December 2026; use `franchiseId` */
    teamId?: number;
    /** Any other field, matched with equality */
    [key: string]: string | number | undefined;

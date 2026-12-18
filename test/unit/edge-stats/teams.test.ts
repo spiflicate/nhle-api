@@ -101,8 +101,11 @@ describe('Teams Module', () => {
          { sortBy: 'points', direction: 'desc' },
       );
       expectSuccess(result);
-      expect(mockCalls[0]).toContain('sort=points');
-      expect(mockCalls[0]).toContain('dir=desc');
+      const url = new URL(mockCalls[0] ?? '');
+      expect(url.searchParams.get('sort')).toBe(
+         '[{"property":"points","direction":"DESC"},{"property":"teamId","direction":"ASC"}]',
+      );
+      expect(url.searchParams.has('dir')).toBeFalse();
    });
 
    test('getStatsWithFilters should handle pagination options', async () => {

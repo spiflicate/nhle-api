@@ -24,6 +24,10 @@ When an API has changed:
 1. Update the response types in `src/types/responses/`.
 2. Accept the new shapes with `bun run drift --update` and commit the baseline. An unknown position code or game state needs its union (and the list in `scripts/drift/values.ts`) widened instead; `--update` won't accept it.
 
+A Stats API report failing with `ClientError: Unsupported request (<RULE>)` means the NHL changed which requests it accepts, not the response shape. Check [docs/STATS_API_QUIRKS.md](docs/STATS_API_QUIRKS.md) for the rule, test it by hand as that doc describes, then update `src/api/edge-stats/query.ts` (if requests can be rewritten into the new shape) and the doc.
+
+`--update` replaces a check's baseline with the shapes seen in one run. If a check's sample rows change (a different sort, say), types seen before can narrow (`null|number` to `number`); keep the wider ones.
+
 Checks for data that depends on the date or location (scoreboard, draft tracker) are marked `volatile`. A field missing from one of them is only noted, and `--update` adds to their baseline instead of replacing it. New library functions need a check in `scripts/drift/checks.ts`; `test/unit/drift.test.ts` fails for any public function without one.
 
 ### Live games

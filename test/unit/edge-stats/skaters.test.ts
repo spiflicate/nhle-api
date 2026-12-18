@@ -96,16 +96,29 @@ describe('Skaters Module', () => {
       expect(mockCalls[0]).toContain('/en/skater/summary?cayenneExp=');
    });
 
-   test('getStatsWithFilters should keep every filter', async () => {
+   test('getStatsWithFilters should keep every filter, in canonical order', async () => {
       await skaters.getStatsWithFilters('realtime', {
          seasonId: 20242025,
-         teamId: 10,
+         franchiseId: 10,
       });
       const url = new URL(mockCalls[0] ?? '');
       expect(url.pathname).toEndWith('/en/skater/realtime');
       expect(url.searchParams.get('cayenneExp')).toBe(
-         'seasonId=20242025 and teamId=10',
+         'franchiseId=10 and seasonId<=20242025 and seasonId>=20242025',
       );
+   });
+
+   test('getStats should send every parameter the report endpoints require', async () => {
+      await skaters.getStats();
+      const url = new URL(mockCalls[0] ?? '');
+      expect([...url.searchParams.keys()].sort()).toEqual([
+         'cayenneExp',
+         'isAggregate',
+         'isGame',
+         'limit',
+         'sort',
+         'start',
+      ]);
    });
 
    test('getStatsWithParams should fetch with custom params', async () => {
@@ -139,8 +152,11 @@ describe('Skaters Module', () => {
          { sortBy: 'points', direction: 'desc' },
       );
       expectSuccess(result);
-      expect(mockCalls[0]).toContain('sort=points');
-      expect(mockCalls[0]).toContain('dir=desc');
+      const url = new URL(mockCalls[0] ?? '');
+      expect(url.searchParams.get('sort')).toBe(
+         '[{"property":"points","direction":"DESC"},{"property":"playerId","direction":"ASC"}]',
+      );
+      expect(url.searchParams.has('dir')).toBeFalse();
    });
 
    test('getStatsWithFilters should handle pagination options', async () => {

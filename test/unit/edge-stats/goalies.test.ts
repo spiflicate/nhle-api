@@ -101,8 +101,11 @@ describe('Goalies Module', () => {
          { sortBy: 'wins', direction: 'desc' },
       );
       expectSuccess(result);
-      expect(mockCalls[0]).toContain('sort=wins');
-      expect(mockCalls[0]).toContain('dir=desc');
+      const url = new URL(mockCalls[0] ?? '');
+      expect(url.searchParams.get('sort')).toBe(
+         '[{"property":"wins","direction":"DESC"},{"property":"playerId","direction":"ASC"}]',
+      );
+      expect(url.searchParams.has('dir')).toBeFalse();
    });
 
    test('getStatsWithFilters should handle pagination options', async () => {

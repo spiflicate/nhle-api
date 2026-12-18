@@ -1,5 +1,31 @@
 /**
  * Query parameter helpers shared by the Stats API report functions.
+ *
+ * Since December 2026 the report endpoints (`/{skater,goalie,team}/{report}`)
+ * only answer requests shaped like the ones nhl.com sends, and reject
+ * anything else with HTTP 400 `Unsupported request (<RULE>)`:
+ *
+ * - `cayenneExp` must hold a season range (`seasonId<=X and seasonId>=Y`) or
+ *   a `gameDate` range; `seasonId=X` is rejected (SEASON, MISSING_RANGE).
+ * - Its conditions must be joined with lower-case ` and `, written without
+ *   spaces around the operator, with double-quoted strings, and sorted by
+ *   field name, `<=` before `>=` (CANONICAL_ORDER, CANONICAL). `or`, groups,
+ *   `in` and `!=` are rejected (OPERATOR).
+ * - `isAggregate`, `isGame`, `sort`, `start` and `limit` are all required,
+ *   and no other parameter but `factCayenneExp` is allowed (PARAM).
+ * - `sort` must be a JSON array with upper-case directions that includes the
+ *   row id: `playerId`, `teamId`, or `franchiseId` for aggregated team
+ *   reports (SORT).
+ * - `limit` must be 1-100 and `start` a multiple of it (PAGINATION).
+ * - `playerId`, `gameId` and `teamId` filters are rejected
+ *   (GAME_OR_PLAYER_ID, TEAM); filter teams by `franchiseId`.
+ * - `factCayenneExp` (stat thresholds) takes `=`, `<=` and `>=` without
+ *   spaces; `<` and `>` are rejected (FACT_FILTER).
+ *
+ * `reportParams` rewrites the caller's parameters into that shape where it
+ * can, so `seasonId=20242025 and gameTypeId=2` and `sort: 'points'` keep
+ * working. docs/STATS_API_QUIRKS.md lists every rule, with the error each
+ * one gives and whether the library handles it.
  */
 import { buildCayenneExp } from '#/utils/cayenne-query-builder.ts';
 import type {
@@ -9,14 +35,232 @@ import type {
    StatsSorting,
 } from './types.ts';
 
+/** Which kind of report a request is for; decides the sort id field */
+export type ReportKind = 'skater' | 'goalie' | 'team';
+
+/** Largest page the report endpoints return */
+export const REPORT_PAGE_SIZE = 100;
+
+/** Query string the report endpoints accept */
+export interface ReportQuery extends Record<string, unknown> {
+   cayenneExp: string;
+   isAggregate: boolean;
+   isGame: boolean;
+   sort: string;
+   start: number;
+   limit: number;
+}
+
+interface Condition {
+   field: string;
+   operator: string;
+   /** The condition as sent */
+   text: string;
+}
+
+const CONDITION = /^([A-Za-z_][\w.]*)\s*(<=|>=|!=|=|<|>)\s*(.+)$/;
+
+/** Split on ` and ` outside quoted values */
+function splitAnd(exp: string): string[] {
+   const parts: string[] = [];
+   let quote: string | null = null;
+   let start = 0;
+   for (let i = 0; i < exp.length; i++) {
+      const ch = exp[i];
+      if (quote) {
+         if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+         quote = ch;
+      } else if (/\s/.test(ch ?? '')) {
+         const match = /^\s+and\s+/i.exec(exp.slice(i));
+         if (match) {
+            parts.push(exp.slice(start, i));
+            i += match[0].length - 1;
+            start = i + 1;
+         }
+      }
+   }
+   parts.push(exp.slice(start));
+   return parts.map((part) => part.trim()).filter((part) => part !== '');
+}
+
+function parseCondition(part: string): Condition {
+   const match = CONDITION.exec(part);
+   if (!match) {
+      // e.g. `in` or `like`: keep the text, order by its leading field
+      const field = /^[\w.]+/.exec(part)?.[0] ?? part;
+      return { field, operator: '', text: part };
+   }
+   const [, field = '', operator = '', value = ''] = match;
+   return {
+      field,
+      operator,
+      text: `${field}${operator}${doubleQuoted(value.trim())}`,
+   };
+}
+
+/** The endpoints only accept double-quoted strings (`'C'` is rejected) */
+function doubleQuoted(value: string): string {
+   const single = /^'([^'"]*)'$/.exec(value);
+   return single ? `"${single[1]}"` : value;
+}
+
+function compare(a: string, b: string): number {
+   if (a < b) return -1;
+   return a > b ? 1 : 0;
+}
+
 /**
- * Report endpoints answer HTTP 500 without a `cayenneExp`, so send an
- * empty one when the caller gave none.
+ * Rewrite a cayenne expression into the canonical form the report
+ * endpoints accept: `seasonId=X` becomes `seasonId<=X and seasonId>=X`,
+ * spaces around operators go, and conditions are sorted by field name
+ * with `<=` before `>=`.
+ *
+ * Expressions with `or` or parentheses are returned unchanged; the
+ * endpoints reject them anyway.
+ *
+ * @example
+ * canonicalCayenneExp('seasonId=20242025 and gameTypeId=2')
+ * // 'gameTypeId=2 and seasonId<=20242025 and seasonId>=20242025'
+ */
+export function canonicalCayenneExp(exp: string): string {
+   const trimmed = exp.trim();
+   if (trimmed === '') return '';
+   if (/[()]/.test(trimmed) || /\sor\s/i.test(trimmed)) return trimmed;
+
+   const conditions: Condition[] = [];
+   for (const part of splitAnd(trimmed)) {
+      const condition = parseCondition(part);
+      if (condition.field === 'seasonId' && condition.operator === '=') {
+         const value = condition.text.slice('seasonId='.length);
+         conditions.push(
+            {
+               field: 'seasonId',
+               operator: '<=',
+               text: `seasonId<=${value}`,
+            },
+            {
+               field: 'seasonId',
+               operator: '>=',
+               text: `seasonId>=${value}`,
+            },
+         );
+      } else {
+         conditions.push(condition);
+      }
+   }
+
+   const seen = new Set<string>();
+   return conditions
+      .sort(
+         (a, b) =>
+            compare(a.field, b.field) || compare(a.operator, b.operator),
+      )
+      .filter(({ text }) => !seen.has(text) && seen.add(text))
+      .map(({ text }) => text)
+      .join(' and ');
+}
+
+interface SortItem {
+   property: string;
+   direction: 'ASC' | 'DESC';
+}
+
+function isSortList(
+   value: unknown,
+): value is Array<Record<string, unknown>> {
+   return (
+      Array.isArray(value) &&
+      value.every((item) => typeof item === 'object' && item !== null)
+   );
+}
+
+function direction(value: unknown): 'ASC' | 'DESC' {
+   return String(value).toUpperCase() === 'DESC' ? 'DESC' : 'ASC';
+}
+
+/**
+ * Build the JSON `sort` the report endpoints require from a field name
+ * (with `dir`) or a JSON array, adding the row id as the final key.
+ *
+ * @param sort - A field name, or a JSON array of `{property, direction}`
+ * @param dir - Direction for a plain field name (default 'asc')
+ * @param idField - The row id the endpoint requires in every sort
+ */
+export function reportSort(
+   sort: string | undefined,
+   dir: string | undefined,
+   idField: string,
+): string {
+   let items: SortItem[] = [];
+   const trimmed = sort?.trim() ?? '';
+   if (trimmed.startsWith('[')) {
+      let parsed: unknown;
+      try {
+         parsed = JSON.parse(trimmed);
+      } catch {
+         return trimmed;
+      }
+      if (!isSortList(parsed)) return trimmed;
+      items = parsed.map((item) => ({
+         property: String(item.property),
+         direction: direction(item.direction),
+      }));
+   } else if (trimmed !== '') {
+      items = [{ property: trimmed, direction: direction(dir) }];
+   }
+
+   const seen = new Set<string>();
+   items = items.filter(
+      ({ property }) => !seen.has(property) && seen.add(property),
+   );
+   if (!seen.has(idField))
+      items.push({ property: idField, direction: 'ASC' });
+   return JSON.stringify(items);
+}
+
+/** The id field a report's sort must include */
+export function reportIdField(
+   kind: ReportKind,
+   isAggregate: boolean,
+): string {
+   if (kind !== 'team') return 'playerId';
+   return isAggregate ? 'franchiseId' : 'teamId';
+}
+
+/**
+ * Rewrite report parameters into the shape the report endpoints accept.
+ * `dir` is folded into `sort`; `limit` defaults to 100 and `start` to 0,
+ * since the endpoints require both. Other limits are sent as given.
  */
 export function reportParams(
    params: StatsQueryParams = {},
-): StatsQueryParams {
-   return { ...params, cayenneExp: params.cayenneExp ?? '' };
+   kind: ReportKind = 'skater',
+): ReportQuery {
+   const {
+      cayenneExp,
+      factCayenneExp,
+      sort,
+      dir,
+      isAggregate,
+      isGame,
+      start,
+      limit,
+      ...rest
+   } = params;
+   const aggregate = isAggregate ?? false;
+   return {
+      ...rest,
+      ...(factCayenneExp === undefined
+         ? {}
+         : { factCayenneExp: canonicalCayenneExp(factCayenneExp) }),
+      cayenneExp: canonicalCayenneExp(cayenneExp ?? ''),
+      isAggregate: aggregate,
+      isGame: isGame ?? false,
+      sort: reportSort(sort, dir, reportIdField(kind, aggregate)),
+      start: start ?? 0,
+      limit: limit ?? REPORT_PAGE_SIZE,
+   };
 }
 
 /** Turn the convenience filters, sorting and pagination into query params */

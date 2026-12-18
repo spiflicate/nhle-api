@@ -16,6 +16,7 @@ const DATE = '2025-01-15';
 const MONTH = '2025-01';
 const TEAM = 'TOR';
 const TEAM_ID = 10; // TOR
+const FRANCHISE_ID = 5; // TOR
 const SKATER = 8478402; // Connor McDavid
 const VIDEO = 6366156642112; // first goal of GAME
 const GOALIE = 8478048; // Igor Shesterkin
@@ -607,6 +608,82 @@ const statsApi: DriftCheck[] = [
       name: 'stats.teams.getStatsWithFilters',
       run: () =>
          stats.teams.getStatsWithFilters('penaltykill', FILTERS, {}, PAGE),
+   },
+   // Report request shapes. Since December 2026 the report endpoints
+   // reject anything but nhl.com's own request shape (see
+   // src/api/edge-stats/query.ts and docs/STATS_API_QUIRKS.md), so cover
+   // the shapes callers send:
+   // season ranges, aggregates, per-game rows, sorts and paging.
+   {
+      name: 'stats.skaters.getStats (season range, aggregate, sort)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: `seasonId>=20202021 and seasonId<=${SEASON} and gameTypeId=${REG}`,
+            isAggregate: true,
+            sort: 'goals',
+            dir: 'desc',
+            ...PAGE,
+         }),
+   },
+   {
+      name: 'stats.skaters.getStats (per game)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            isGame: true,
+            sort: 'points',
+            dir: 'desc',
+            ...PAGE,
+         }),
+   },
+   {
+      name: 'stats.skaters.getStatsWithFilters (franchise, page 2)',
+      run: () =>
+         stats.skaters.getStatsWithFilters(
+            'summary',
+            { ...FILTERS, franchiseId: FRANCHISE_ID },
+            { sortBy: 'points', direction: 'desc' },
+            { limit: 5, start: 5 },
+         ),
+   },
+   {
+      name: 'stats.goalies.getStats (JSON sort)',
+      run: () =>
+         stats.goalies.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            sort: '[{"property":"wins","direction":"desc"},{"property":"savePct","direction":"desc"}]',
+            ...PAGE,
+         }),
+   },
+   {
+      name: 'stats.teams.getStats (aggregate)',
+      run: () =>
+         stats.teams.getStats('summary', {
+            cayenneExp: `seasonId>=20202021 and seasonId<=${SEASON} and gameTypeId=${REG}`,
+            isAggregate: true,
+            sort: 'points',
+            dir: 'desc',
+            ...PAGE,
+         }),
+   },
+   // Rules the endpoints enforce; these start passing if the NHL relaxes them
+   {
+      name: 'stats.skaters.getStats (limit -1)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            limit: -1,
+         }),
+      expectError: 'ClientError',
+   },
+   {
+      name: 'stats.skaters.getStatsWithFilters (teamId filter)',
+      run: () =>
+         stats.skaters.getStatsWithFilters('summary', {
+            ...FILTERS,
+            teamId: TEAM_ID,
+         }),
+      expectError: 'ClientError',
    },
    // stats.season
    {

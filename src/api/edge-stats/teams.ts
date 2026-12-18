@@ -89,7 +89,7 @@ export async function getStats(
    const path = resolvePath(p.team.report, { lang, report });
    return edgeStatsClient.get<PaginatedData<TeamStats>>(
       path,
-      reportParams(params),
+      reportParams(params, 'team'),
    );
 }
 
