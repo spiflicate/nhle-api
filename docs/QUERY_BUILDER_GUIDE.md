@@ -30,7 +30,18 @@ const orQuery = new CayenneQueryBuilder()
 ### With the `stats` API
 
 Pass the built expression as `cayenneExp`, or let `getStatsWithBuilder`
-create the builder for you:
+create the builder for you.
+
+Since December 2026 the report endpoints (`getStats*`) accept only plain
+`and`-joined conditions with a season (or `gameDate` range): `or`, groups,
+`in` and `like` are rejected with `Unsupported request (OPERATOR)`, stat
+thresholds such as `gamesPlayed>10` belong in `factCayenneExp` (the report
+functions rewrite `>` and `<` there, which the endpoints reject), and
+`playerId`, `gameId` and `teamId` filters are rejected. The report functions
+reorder the conditions and turn `seasonId=X` into the range the endpoints
+require. The rest of this guide still applies to other Stats API endpoints
+that take a `cayenneExp` (e.g. `getPlayerInfo`, `getLeaders`). See
+[STATS_API_QUIRKS.md](STATS_API_QUIRKS.md) for every report rule.
 
 ```typescript
 import { stats } from "nhle-api";

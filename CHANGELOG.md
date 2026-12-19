@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Migration
 
+- Stats report functions (`stats.{skaters,goalies,teams}.getStats*`): since December 2026 the NHL rejects report requests that aren't shaped like nhl.com's own (#68). The library now rewrites `cayenneExp`, `sort` and paging into that shape, but some requests can no longer be made:
+  - `limit: -1` (every row) is rejected, as is any `limit` over 100 or a `start` that isn't a multiple of `limit`. Page through larger results with `start`. Without a `limit`, reports now return the first 100 rows. At most 10,000 rows can be read, and `total` stops at 10000
+  - `playerId`, `gameId` and `teamId` filters are rejected; filter teams by `franchiseId` (added to `StatsFilters`; `playerId` and `teamId` are deprecated there)
+  - `or`, groups, `in` and `like` in `cayenneExp` are rejected, and stat thresholds must move to `factCayenneExp`
+  - `include` and `exclude` are rejected on reports
+  - Only some fields can be filtered on and `gameTypeId` must be 2 or 3. [docs/STATS_API_QUIRKS.md](docs/STATS_API_QUIRKS.md) lists every rule
+
 - `SummaryGoal.number` can now be `null` for a missed penalty shot. Skip entries with `goal.number === null` before using the number in arithmetic or counting goals. Code constructing `SummaryGoal` objects must also set `penaltyShot` (`null` for ordinary goals).
 
 ### Added
@@ -22,6 +29,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `last10Games` on `gc.player.v2.home` (`PlayerHomeLast10Games`): the player's last ten games this season with per-game lines, badges and career milestones, and totals (skaters: points, high-danger shots, hardest shot, TOI per game; goalies: record, save %, GAA). Newly returned by the API
 
 ### Changed
+
+- `SkaterStats.shootsCatches` and `SkaterStats.timeOnIcePerGame` are typed `| null`: the endpoints return `null` for them (time on ice before 1997-98, and totals across seasons that include such a season). Code that does arithmetic on them needs a null check.
+- Report requests always send `isAggregate`, `isGame`, `start`, `limit` and a JSON `sort`: a season filter becomes a `seasonId<=`/`seasonId>=` range, conditions are sorted by field name, `sort`/`dir` become `[{"property":...,"direction":"DESC"},...]` ending in the row id (`playerId`, `teamId`, or `franchiseId` for aggregated team reports), and `dir` is no longer sent. Fixes every `getStats*` call failing with `ClientError: Unsupported request (SEASON)` (#68)
+- The skater `bios` report no longer returns `currentTeamName`
+- `getStats` on skaters, goalies and teams returns a `ValidationError` without making a request for a `factCayenneExp` `=` with a fractional value on a whole-number column (`gamesPlayed=20.5`). The endpoints truncate such a value to `=20` and return the wrong rows with no error. Whole values (`gamesPlayed=20`, `20.0`) and decimal or untyped columns are unaffected. See docs/STATS_API_QUIRKS.md
+- Report `cayenneExp` and `factCayenneExp` are now rewritten when a quoted value contains `or` or parentheses (`skaterFullName="Jack or Jill"`); only `or` and parentheses outside quotes leave the expression untouched
+- A JSON `sort` with an item that has no string `property` is passed through as written (the endpoint rejects it with SORT) instead of being sent with `"property":"undefined"`
+- A `dir` without a `sort` on a report is ignored (it can't be sent: the endpoints reject `dir`), and rows are ordered by the row id. Documented in the README and docs/STATS_API_QUIRKS.md
+- `cayenneExp` values are given the type their field needs: `positionCode=C` is sent as `positionCode="C"`, `isRookie=1` as `isRookie="1"`, `franchiseId="5"` as `franchiseId=5`. Fixes `getStatsWithFilters({ positionCode: 'C' })`, which built an unquoted value the endpoints reject
+- `factCayenneExp` bounds are rewritten per report column type, since the endpoints reject `>`/`<` and silently truncate fractional bounds on whole-number columns: `gamesPlayed>20` is sent as `gamesPlayed>=21`, `gamesPlayed>=20.5` as `>=21`, `shootingPct>0.15` as `shootingPct>=0.150000001`. Column types come from `src/api/edge-stats/field-types.ts`, generated from live rows by `bun scripts/stats-field-types.ts`; the discovery check lists report columns it doesn't cover
+- Drift checks cover report season ranges, aggregates, per-game rows, JSON sorts, franchise filters and paging, and check that `limit: -1` and `teamId` filters are still rejected
 
 - `penaltyMinutes` on `gc.team.stats` goalies is optional: the API leaves it out for some goalies in older seasons (e.g. 2015-16, 2020-21). It is present for every goalie from 2023-24 on. Code that assigns it to a `number` needs a fallback
 - `stats.season.getGames` now needs an `id=` term in `cayenneExp`: since 2026-12-03 the Stats API answers any other filter, or none, with `ClientError: Invalid filter`. The docs and the drift check use `id=<gameId>`; for a day's or a season's games use `gc.game.schedule` or `gc.team.schedule`

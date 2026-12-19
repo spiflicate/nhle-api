@@ -12,7 +12,7 @@ import { config } from '#/config/index.ts';
 import { CayenneQueryBuilder } from '#/utils/cayenne-query-builder.ts';
 import { resolvePath } from '#/utils/utils.ts';
 import { dataPaths as p } from './paths.ts';
-import { filterParams, reportParams } from './query.ts';
+import { filterParams, reportParams, reportParamsError } from './query.ts';
 import type {
    APIResultPaginated,
    GoalieLeader,
@@ -73,9 +73,11 @@ export async function getStats(
    lang: string = config.language,
 ): Promise<APIResultPaginated<GoalieStats>> {
    const path = resolvePath(p.goalie.report, { lang, report });
+   const invalid = reportParamsError(params, 'goalie', report, path);
+   if (invalid) return { success: false, error: invalid };
    return edgeStatsClient.get<PaginatedData<GoalieStats>>(
       path,
-      reportParams(params),
+      reportParams(params, 'goalie', report),
    );
 }
 

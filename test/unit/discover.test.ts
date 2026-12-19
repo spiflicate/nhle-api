@@ -321,6 +321,10 @@ describe('judge and report', () => {
       ],
       specs: [],
       reports: { skater: ['summary', 'newReport'], goalie: [], team: [] },
+      factFields: {
+         'skater/summary': ['gamesPlayed', 'brandNewStat'],
+         'skater/shottype': ['shootingPctCradle'],
+      },
    };
    const library: Library = {
       v1: ['score/{date}'],
@@ -338,6 +342,11 @@ describe('judge and report', () => {
       const { findings, unseen } = judge(scan, library, ignore, declared);
       expect(findings).toEqual([
          { kind: 'report', entity: 'skater', name: 'newReport' },
+         {
+            kind: 'factField',
+            report: 'skater/summary',
+            field: 'brandNewStat',
+         },
          {
             kind: 'path',
             api: 'v1',
@@ -372,6 +381,7 @@ describe('judge and report', () => {
       expect(report).toContain(
          'api-web.nhle.com/v2: `player/{playerId}/home`',
       );
+      expect(report).toContain('`skater/summary`: `brandNewStat`');
       expect(readState('no state here')).toEqual({});
    });
 });

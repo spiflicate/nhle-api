@@ -78,6 +78,28 @@ describe('Goalies Module', () => {
       expect(mockCalls[0]).toContain('/goalie/summary');
    });
 
+   test('getStats rejects a fractional = on a whole-number column without fetching', async () => {
+      const result = await goalies.getStats('summary', {
+         cayenneExp: 'seasonId=20232024 and gameTypeId=2',
+         factCayenneExp: 'gamesPlayed=20.5',
+      });
+      expect(result.success).toBeFalse();
+      if (!result.success) {
+         expect(result.error.category).toBe('VALIDATION');
+         expect(result.error.message).toContain('whole-number');
+      }
+      expect(mockCalls).toHaveLength(0);
+   });
+
+   test('getStats still sends = with a whole value', async () => {
+      const result = await goalies.getStats('summary', {
+         cayenneExp: 'seasonId=20232024 and gameTypeId=2',
+         factCayenneExp: 'gamesPlayed=20',
+      });
+      expectSuccess(result);
+      expect(mockCalls).toHaveLength(1);
+   });
+
    test('getStatsWithBuilder should accept query builder callback', async () => {
       const result = await goalies.getStatsWithBuilder('summary', (q) => ({
          cayenneExp: q.equals('seasonId', '20232024').build(),
@@ -101,8 +123,11 @@ describe('Goalies Module', () => {
          { sortBy: 'wins', direction: 'desc' },
       );
       expectSuccess(result);
-      expect(mockCalls[0]).toContain('sort=wins');
-      expect(mockCalls[0]).toContain('dir=desc');
+      const url = new URL(mockCalls[0] ?? '');
+      expect(url.searchParams.get('sort')).toBe(
+         '[{"property":"wins","direction":"DESC"},{"property":"playerId","direction":"ASC"}]',
+      );
+      expect(url.searchParams.has('dir')).toBeFalse();
    });
 
    test('getStatsWithFilters should handle pagination options', async () => {

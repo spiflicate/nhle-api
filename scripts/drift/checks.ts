@@ -3,7 +3,9 @@
  * data. Stable ids point at a finished season, game and draft, so their
  * shapes should only change when the NHL APIs do.
  */
+import { reportParams } from '#/api/edge-stats/query.ts';
 import { adv, gc, reports, stats, video } from '#/api/index.ts';
+import { edgeStatsClient } from '#/client/index.ts';
 import type { APIResult } from '#/client/types.ts';
 import { ErrorCategory, NHLError } from '#/errors/index.ts';
 
@@ -16,6 +18,7 @@ const DATE = '2025-01-15';
 const MONTH = '2025-01';
 const TEAM = 'TOR';
 const TEAM_ID = 10; // TOR
+const FRANCHISE_ID = 5; // TOR
 const SKATER = 8478402; // Connor McDavid
 const VIDEO = 6366156642112; // first goal of GAME
 const GOALIE = 8478048; // Igor Shesterkin
@@ -607,6 +610,237 @@ const statsApi: DriftCheck[] = [
       name: 'stats.teams.getStatsWithFilters',
       run: () =>
          stats.teams.getStatsWithFilters('penaltykill', FILTERS, {}, PAGE),
+   },
+   // Report request shapes. Since December 2026 the report endpoints
+   // reject anything but nhl.com's own request shape (see
+   // src/api/edge-stats/query.ts and docs/STATS_API_QUIRKS.md), so cover
+   // the shapes callers send:
+   // season ranges, aggregates, per-game rows, sorts and paging.
+   {
+      name: 'stats.skaters.getStats (season range, aggregate, sort)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: `seasonId>=20202021 and seasonId<=${SEASON} and gameTypeId=${REG}`,
+            isAggregate: true,
+            sort: 'goals',
+            dir: 'desc',
+            ...PAGE,
+         }),
+   },
+   {
+      name: 'stats.skaters.getStats (per game)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            isGame: true,
+            sort: 'points',
+            dir: 'desc',
+            ...PAGE,
+         }),
+   },
+   {
+      name: 'stats.skaters.getStatsWithFilters (franchise, page 2)',
+      run: () =>
+         stats.skaters.getStatsWithFilters(
+            'summary',
+            { ...FILTERS, franchiseId: FRANCHISE_ID },
+            { sortBy: 'points', direction: 'desc' },
+            { limit: 5, start: 5 },
+         ),
+   },
+   {
+      name: 'stats.goalies.getStats (JSON sort)',
+      run: () =>
+         stats.goalies.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            sort: '[{"property":"wins","direction":"desc"},{"property":"savePct","direction":"desc"}]',
+            ...PAGE,
+         }),
+   },
+   {
+      name: 'stats.goalies.getStats (fact filter, strict bounds)',
+      run: () =>
+         stats.goalies.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            factCayenneExp: 'gamesPlayed>20 and savePct>0.9',
+            ...PAGE,
+         }),
+   },
+   // gameDate ranges: per-game rows only (isGame), lower bound a bare date,
+   // upper bound a date plus exactly ` 23:59:59`, gameTypeId still
+   // required, no season. The library doesn't rewrite dates; the caller
+   // writes them this way (docs/STATS_API_QUIRKS.md).
+   {
+      name: 'stats.skaters.getStats (gameDate range)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: `gameDate<="2025-01-31 23:59:59" and gameDate>="2025-01-01" and gameTypeId=${REG}`,
+            isGame: true,
+            ...PAGE,
+         }),
+   },
+   // Value quoting: the endpoints want string columns and flag columns
+   // quoted (positionCode="C", isRookie="1"); the library adds the quotes.
+   {
+      name: 'stats.skaters.getStatsWithFilters (quoted values)',
+      run: () =>
+         stats.skaters.getStatsWithFilters(
+            'summary',
+            { ...FILTERS, positionCode: 'C', isRookie: 1 },
+            {},
+            PAGE,
+         ),
+   },
+   // A fractional bound on a whole-number column is rejected as sent; the
+   // library rewrites `>=20.5` to `>=21`.
+   {
+      name: 'stats.goalies.getStats (fact filter, fractional bound)',
+      run: () =>
+         stats.goalies.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            factCayenneExp: 'gamesPlayed>=20.5',
+            ...PAGE,
+         }),
+   },
+   // isGame with isAggregate: accepted through the library as of
+   // December 2026. A raw request with both set was rejected
+   // ("Unsupported request (PARAM)"), so the library's request shape
+   // matters here.
+   {
+      name: 'stats.skaters.getStats (per game, aggregate)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            isGame: true,
+            isAggregate: true,
+            ...PAGE,
+         }),
+   },
+   // Semantics, not shape: the library rewrites strict bounds
+   // (`gamesPlayed>20` to `>=21`, `savePct>0.9` to `>=0.900000001`, `<`
+   // likewise), so the totals the endpoint returns must match a local
+   // strict comparison over every goalie row. The baseline only compares
+   // shapes, so a disagreement is reported as a failure here.
+   {
+      name: 'stats.goalies.getStats (fact bounds select the right rows)',
+      run: async () => {
+         // 103 goalies in 2024-25: two pages of up to 100
+         const pages = [];
+         for (const start of [0, 100]) {
+            const page = await stats.goalies.getStats('summary', {
+               cayenneExp: STATS_SEASON,
+               limit: 100,
+               start,
+            });
+            if (!page.success) return page;
+            pages.push(page.data);
+         }
+         const rows = pages.flatMap((page) => page.data);
+         const total = pages[0]?.total ?? 0;
+         if (rows.length !== total) {
+            return {
+               success: false,
+               error: new NHLError(
+                  `fetched ${rows.length} of ${total} goalies`,
+                  ErrorCategory.API_ERROR,
+               ),
+            };
+         }
+         // An empty (null) value never matches a fact filter, whatever the
+         // bound, so it isn't counted here either: it is not 0.
+         const count = (
+            field: 'gamesPlayed' | 'savePct',
+            test: (value: number) => boolean,
+         ): number =>
+            rows.filter((r) => {
+               const value = r[field];
+               return typeof value === 'number' && test(value);
+            }).length;
+         const local = {
+            gamesPlayedOver20: count('gamesPlayed', (v) => v > 20),
+            savePctOver900: count('savePct', (v) => v > 0.9),
+            gamesPlayedUnder20: count('gamesPlayed', (v) => v < 20),
+            savePctUnder900: count('savePct', (v) => v < 0.9),
+         };
+         const queries = {
+            gamesPlayedOver20: 'gamesPlayed>20',
+            savePctOver900: 'savePct>0.9',
+            gamesPlayedUnder20: 'gamesPlayed<20',
+            savePctUnder900: 'savePct<0.9',
+         } as const;
+         const remote: Record<string, number> = {};
+         for (const [key, factCayenneExp] of Object.entries(queries)) {
+            const res = await stats.goalies.getStats('summary', {
+               cayenneExp: STATS_SEASON,
+               factCayenneExp,
+               limit: 1,
+            });
+            if (!res.success) return res;
+            remote[key] = res.data.total;
+         }
+         const mismatches = Object.entries(local).filter(
+            ([key, count]) => remote[key] !== count,
+         );
+         if (mismatches.length > 0) {
+            return {
+               success: false,
+               error: new NHLError(
+                  `fact bounds select different rows than a local filter: ${mismatches
+                     .map(
+                        ([key, count]) =>
+                           `${key} local ${count} vs API ${remote[key]}`,
+                     )
+                     .join(', ')}`,
+                  ErrorCategory.API_ERROR,
+               ),
+            };
+         }
+         return { success: true, data: { agree: true, ...local } };
+      },
+   },
+   {
+      name: 'stats.teams.getStats (aggregate)',
+      run: () =>
+         stats.teams.getStats('summary', {
+            cayenneExp: `seasonId>=20202021 and seasonId<=${SEASON} and gameTypeId=${REG}`,
+            isAggregate: true,
+            sort: 'points',
+            dir: 'desc',
+            ...PAGE,
+         }),
+   },
+   // Rules the endpoints enforce; these start passing if the NHL relaxes them
+   {
+      name: 'stats.skaters.getStats (limit -1)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            limit: -1,
+         }),
+      expectError: 'ClientError',
+   },
+   {
+      // Sent raw: the library rewrites `>`. When this starts passing, the
+      // column-type table can be revisited (docs/STATS_API_QUIRKS.md)
+      name: 'stats report factCayenneExp > (rejected)',
+      run: () =>
+         edgeStatsClient.get('en/goalie/summary', {
+            ...reportParams(
+               { cayenneExp: STATS_SEASON, ...PAGE },
+               'goalie',
+            ),
+            factCayenneExp: 'gamesPlayed>20',
+         }),
+      expectError: 'ClientError',
+   },
+   {
+      name: 'stats.skaters.getStatsWithFilters (teamId filter)',
+      run: () =>
+         stats.skaters.getStatsWithFilters('summary', {
+            ...FILTERS,
+            teamId: TEAM_ID,
+         }),
+      expectError: 'ClientError',
    },
    // stats.season
    {

@@ -9,7 +9,9 @@
  * so this reads what nhl.com itself requests: every path template in the
  * site's two apps (scores/gamecenter/players/Edge, and stats), compared
  * with the library's paths.ts. It also lists Stats API reports that
- * `/config` names and the report unions don't, and any spec document
+ * `/config` names and the report unions don't, report columns
+ * (`resultFilters`) src/api/edge-stats/field-types.ts has no entry for,
+ * and any spec document
  * (WADL, OpenAPI) that starts answering again.
  *
  * Templates that aren't API endpoints (site routes, assets, action
@@ -24,6 +26,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { isKnownStatField } from '#/api/edge-stats/field-types.ts';
 import type { Template } from './discover/extract.ts';
 import {
    type Api,
@@ -38,6 +41,7 @@ import {
    APPS,
    type AppScan,
    configReports,
+   configResultFilters,
    declaredReports,
    probeSpecs,
    type ReportEntity,
@@ -58,6 +62,7 @@ const MIN_COVERED = 10;
 export type Finding =
    | { kind: 'path'; api: Api; path: Template; where: string[] }
    | { kind: 'report'; entity: ReportEntity; name: string }
+   | { kind: 'factField'; report: string; field: string }
    | { kind: 'spec'; url: string };
 
 export function keyOf(f: Finding): string {
@@ -66,6 +71,8 @@ export function keyOf(f: Finding): string {
          return `path ${f.api} ${f.path}`;
       case 'report':
          return `report ${f.entity} ${f.name}`;
+      case 'factField':
+         return `factField ${f.report} ${f.field}`;
       case 'spec':
          return `spec ${f.url}`;
    }
@@ -123,6 +130,8 @@ export interface ScanResult {
    apps: AppScan[];
    specs: Spec[];
    reports: Record<ReportEntity, string[]>;
+   /** `resultFilters` per report, keyed `{skater|goalie|team}/{report}` */
+   factFields: Record<string, string[]>;
 }
 
 /** Library paths no scanned request matched, per API */
@@ -172,6 +181,16 @@ export function judge(
       }
    }
 
+   for (const [report, fields] of Object.entries(scan.factFields).sort(
+      ([a], [b]) => a.localeCompare(b),
+   )) {
+      for (const field of fields) {
+         if (!isKnownStatField(report, field)) {
+            others.push({ kind: 'factField', report, field });
+         }
+      }
+   }
+
    pathFindings.sort(
       (a, b) => compareApis(a.api, b.api) || a.path.localeCompare(b.path),
    );
@@ -215,6 +234,8 @@ function line(f: Finding, firstSeen: string): string {
          return `| ${apiLabel(f.api)} | \`${f.path}\` | ${f.where.join(', ')} | ${firstSeen} |`;
       case 'report':
          return `- \`${f.entity}/${f.name}\` (first seen ${firstSeen})`;
+      case 'factField':
+         return `- \`${f.report}\`: \`${f.field}\` (first seen ${firstSeen})`;
       case 'spec':
          return `- ${f.url} (first seen ${firstSeen})`;
    }
@@ -229,6 +250,7 @@ export function renderFindings(
    const specs = findings.filter((f) => f.kind === 'spec');
    const paths = findings.filter((f) => f.kind === 'path');
    const reports = findings.filter((f) => f.kind === 'report');
+   const factFields = findings.filter((f) => f.kind === 'factField');
    if (specs.length > 0) {
       out.push(
          '### Spec documents answering again',
@@ -254,6 +276,14 @@ export function renderFindings(
          '### Stats reports `/config` lists that the report types do not',
          '',
          ...reports.map((f) => line(f, seenOn(f))),
+         '',
+      );
+   }
+   if (factFields.length > 0) {
+      out.push(
+         '### Stats report columns without a type in `field-types.ts`',
+         '',
+         ...factFields.map((f) => line(f, seenOn(f))),
          '',
       );
    }
@@ -289,7 +319,7 @@ export function renderReport(
    } else {
       out.push(renderFindings(findings, firstSeen));
       out.push(
-         '**Resolving:** wrap an endpoint by adding its path to the `paths.ts` of its API (with a function, types and a drift check), or add the path to `scripts/discover/ignore.json` with the reason it is not one to wrap (a site route, an asset). A missing report name goes in the `SkaterReport` / `GoalieReport` / `TeamReport` union in `src/api/edge-stats/types.ts`.',
+         '**Resolving:** wrap an endpoint by adding its path to the `paths.ts` of its API (with a function, types and a drift check), or add the path to `scripts/discover/ignore.json` with the reason it is not one to wrap (a site route, an asset). A missing report name goes in the `SkaterReport` / `GoalieReport` / `TeamReport` union in `src/api/edge-stats/types.ts`. Report columns missing from the type table: run `bun scripts/stats-field-types.ts` and commit `src/api/edge-stats/field-types.ts`.',
          '',
       );
    }
@@ -348,6 +378,7 @@ async function main(): Promise<number> {
       apps,
       specs: await probeSpecs(),
       reports: await configReports(),
+      factFields: await configResultFilters(),
    };
 
    const { findings, unseen } = judge(

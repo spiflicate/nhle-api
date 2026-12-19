@@ -129,7 +129,14 @@ if (result.success) console.log(result.data.skatingSpeed.speedMax.imperial);
 - `stats.season`: `getSeasons()`, `getActiveSeason()` (the season and game type the stats site currently shows), `getGames(params)`, `getShiftChart(gameId)`, `getDraft()`
 - `stats.misc`: `getConfig()` (the columns of every report), `getCountries()`, `getGlossary()`, `getFranchises()`
 
-Report endpoints return `{ data, total }` and take `cayenneExp`, `sort`, `dir`, `limit` and `start`:
+Report endpoints return `{ data, total }` and take `cayenneExp`, `factCayenneExp`, `sort`, `dir`, `limit`, `start`, `isAggregate` and `isGame`. Since December 2026 they only accept nhl.com's own request shape; the report functions rewrite your parameters into it (a season becomes a `seasonId<=`/`seasonId>=` range, conditions are put in the required order, `sort` becomes a JSON array ending in the row id, `limit` defaults to 100 and `start` to 0). What can't be rewritten is rejected with `ClientError: Unsupported request (<RULE>)`. The main rules are below; [docs/STATS_API_QUIRKS.md](docs/STATS_API_QUIRKS.md) lists every one, with its error and what the library does about it:
+
+- `cayenneExp` needs a season or a `gameDate` range, and only `and`: no `or`, groups or `in`. Stat thresholds go in `factCayenneExp`; the endpoints only accept `>=`/`<=`/`=` there and truncate fractional bounds on whole-number columns, so the library rewrites `>`, `<` and fractional bounds into ones that select the same rows (`gamesPlayed>20` is sent as `gamesPlayed>=21`)
+- `playerId`, `gameId` and `teamId` filters are rejected; filter teams by `franchiseId`
+- `sort` is a field name (with `dir`) or a JSON array; the row id is added as the last key. `dir` is folded into `sort` and never sent, so a `dir` without a `sort` is silently ignored (rows are ordered by the row id)
+- `factCayenneExp` `=` with a fractional value on a whole-number column (`gamesPlayed=20.5`) is returned as a `ValidationError` without a request: the endpoints would truncate it to 20 and return the wrong rows, with no error
+- `limit` is 1-100 and `start` a multiple of it; page through larger results yourself (`limit: -1` is rejected). At most 10,000 rows can be read: a `total` of exactly 10000 means the query needs narrowing
+- Other parameters (`include`, `exclude`) are rejected
 
 ```ts
 import { stats } from 'nhle-api';
@@ -143,7 +150,8 @@ const skaters = await stats.skaters.getStats('summary', {
 
 // The same kind of filter, built with the query builder
 const goalies = await stats.goalies.getStatsWithBuilder('summary', (q) => ({
-   cayenneExp: q.equals('seasonId', 20242025).greaterThan('gamesPlayed', 20).build(),
+   cayenneExp: q.equals('seasonId', 20242025).equals('gameTypeId', 2).build(),
+   factCayenneExp: 'gamesPlayed>20',
    sort: 'savePct',
    dir: 'desc',
 }));
