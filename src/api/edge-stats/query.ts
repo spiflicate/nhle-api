@@ -24,7 +24,7 @@
  * - `factCayenneExp` (stat thresholds) takes `=`, `<=` and `>=` without
  *   spaces; `<` and `>` are rejected (FACT_FILTER). A fractional bound on a
  *   whole-number column is truncated toward zero (`gamesPlayed>=20.5` acts
- *   as `>=20`, `plusMinus<=-2.5` as `<=-2`).
+ *   as `>=20`, `plusMinus<=-2.8` as `<=-2`).
  *
  * `reportParams` rewrites the caller's parameters into that shape where it
  * can, so `seasonId=20242025 and gameTypeId=2` and `sort: 'points'` keep

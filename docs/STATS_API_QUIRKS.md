@@ -89,7 +89,7 @@ Filters on the aggregated stats (e.g. goalies with at least 21 games).
 | Quirk | Rule | Library |
 |---|---|---|
 | Only `>=`, `<=` and `=`: `gamesPlayed>20` is rejected | `FACT_FILTER` | Rewrites `>`/`<` for typed columns (see below) |
-| A fractional bound on a whole-number column is truncated toward zero, not compared: `gamesPlayed>=20.5` acts as `>=20`, `<=20.9` as `<=20`, `=20.5` as `=20`; for negatives `plusMinus<=-2.5` acts as `<=-2` and `<=-0.5` as `<=0`. No error, just the wrong rows | — | Rewrites `>=`/`<=` (see below); **rejects** `=` with a fractional value client-side (see below). Untyped and decimal columns are left alone |
+| A fractional bound on a whole-number column is truncated toward zero, not compared: `gamesPlayed>=20.5` acts as `>=20`, `<=20.9` as `<=20`, `=20.5` as `=20`; for negatives `plusMinus<=-2.8` acts as `<=-2` and `<=-0.9` as `<=0` (so not rounding: `20.8` and `-2.8` both move toward zero). No error, just the wrong rows | — | Rewrites `>=`/`<=` (see below); **rejects** `=` with a fractional value client-side (see below). Untyped and decimal columns are left alone |
 | Decimal columns are compared at the precision the report prints them with: `timeOnIcePerGame=1132.57317` matches in skater `timeonice` (5 decimals) but not in `summary` (4) | — | — |
 | Whether a column holds whole numbers or decimals depends on the report, not the field: `timeOnIcePerGame` is a decimal in skater `summary`, `timeonice` and `realtime`, a whole number in `penalties` and `faceoffpercentages` | — | Looks types up per report |
 | No spaces around operators | `FACT_FILTER` | Rewrites |
@@ -118,7 +118,7 @@ The decimal step is 10<sup>-p</sup>, where p is the larger of the bound's own de
 
 Checked against the live API on 2026-12-18: for 16 bounds (whole-number, decimal and negative, fractional bounds, and `timeOnIcePerGame` in both `summary` and `penalties`), the `total` of the rewritten request equalled the count of rows matching the strict bound in the full, unfiltered report.
 
-Negative bounds were checked separately (2026-12-18, skater `summary` `plusMinus`, 2024-25): raw, the API treats `-2.5` as `-2` and `-0.5` as `0` (truncation toward zero), so `plusMinus<=-2.5` returns 430 rows instead of 374. The library sends whole bounds (`<=-3`), and 12 negative and near-zero bounds (`>`, `<`, `>=`, `<=` around `-2.5`, `-2`, `-0.5`, `0.5`) all matched exact counts over the full report.
+Negative bounds were checked separately (2026-12-18, skater `summary` `plusMinus`, 2024-25). Raw, the API treats `-2.2`, `-2.5` and `-2.8` all as `-2`, and `-0.5` and `-0.9` as `0`: truncation toward zero, not rounding (`.5` values alone can't tell the two apart, `-2.8` can). So `plusMinus<=-2.8` returns 430 rows instead of 374. The library sends whole bounds (`<=-3`): `>`, `<`, `>=` and `<=` at `-2.8`, `-2.5`, `-2.2`, `-2`, `-0.9`, `-0.5`, `-0.1`, `0.1`, `0.5`, `0.9` and `2.8` all matched exact counts over the full report, and `=` at each fractional value was rejected before any request.
 
 ### Column types
 
