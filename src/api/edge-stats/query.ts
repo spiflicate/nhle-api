@@ -23,14 +23,24 @@
  *   (`isRookie="1"`) (VALUE).
  * - `factCayenneExp` (stat thresholds) takes `=`, `<=` and `>=` without
  *   spaces; `<` and `>` are rejected (FACT_FILTER). A fractional bound on a
- *   whole-number column is truncated (`gamesPlayed>=20.5` acts as `>=20`).
+ *   whole-number column is truncated toward zero (`gamesPlayed>=20.5` acts
+ *   as `>=20`, `plusMinus<=-2.5` as `<=-2`).
  *
  * `reportParams` rewrites the caller's parameters into that shape where it
  * can, so `seasonId=20242025 and gameTypeId=2` and `sort: 'points'` keep
  * working. docs/STATS_API_QUIRKS.md lists every rule, with the error each
  * one gives and whether the library handles it.
  */
+import { ValidationError } from '#/errors/index.ts';
 import { buildCayenneExp } from '#/utils/cayenne-query-builder.ts';
+import {
+   ceilToInteger,
+   decimalPlaces,
+   floorToInteger,
+   fromScaledInteger,
+   hasFraction,
+   toScaledInteger,
+} from './decimal.ts';
 import { MAX_STAT_DECIMALS, statFieldType } from './field-types.ts';
 import type {
    StatsFilters,
@@ -41,6 +51,16 @@ import type {
 
 /** Which kind of report a request is for; decides the sort id field */
 export type ReportKind = 'skater' | 'goalie' | 'team';
+
+/**
+ * A report as `field-types.ts` keys it: `'skater/summary'`. Build one with
+ * `reportRef`.
+ */
+export type ReportRef = `${ReportKind}/${string}`;
+
+export function reportRef(kind: ReportKind, report: string): ReportRef {
+   return `${kind}/${report}`;
+}
 
 /** Largest page the report endpoints return */
 export const REPORT_PAGE_SIZE = 100;
@@ -55,12 +75,20 @@ export interface ReportQuery extends Record<string, unknown> {
    limit: number;
 }
 
+type Operator = '<=' | '>=' | '!=' | '=' | '<' | '>';
+
 interface Condition {
    field: string;
-   operator: string;
+   /** `''` for a condition that couldn't be parsed (see `raw`) */
+   operator: Operator | '';
    /** The value as sent; empty for conditions kept as written */
    value: string;
-   /** The whole condition, for ones that couldn't be parsed (`in`, `like`) */
+   /**
+    * The whole condition, for ones that couldn't be parsed (`in`, `like`).
+    * Kept in the expression as written, so the endpoint answers with its
+    * own OPERATOR error instead of the library silently dropping the
+    * condition and returning rows the caller didn't ask for.
+    */
    raw?: string;
 }
 
@@ -122,7 +150,11 @@ function parseCondition(part: string): Condition {
       return { field, operator: '', value: '', raw: part };
    }
    const [, field = '', operator = '', value = ''] = match;
-   return { field, operator, value: doubleQuoted(value.trim()) };
+   return {
+      field,
+      operator: operator as Operator,
+      value: doubleQuoted(value.trim()),
+   };
 }
 
 /** The endpoints only accept double-quoted strings (`'C'` is rejected) */
@@ -131,7 +163,20 @@ function doubleQuoted(value: string): string {
    return single ? `"${single[1]}"` : value;
 }
 
-/** Quote or unquote a filter value to the type its field needs */
+/**
+ * Quote or unquote a filter value to the type its field needs (VALUE rule:
+ * numbers unquoted, strings double-quoted).
+ *
+ * For a field not in `FILTER_FIELD_TYPES`, a non-numeric unquoted value is
+ * quoted. Why this guess is safe: live probing (2026-12-18) showed the
+ * report endpoints reject every unquoted non-numeric value with VALUE
+ * (`nationalityCode=CAN`, `positionCode=C`, `homeRoad=H`, `isRookie=true`),
+ * so quoting can only turn a request that was certain to be rejected into
+ * a valid one, or into the same rejection. It never changes the meaning of
+ * a request that would have worked. Numeric values of unknown fields are
+ * left alone, because they may be numbers or numeric strings and we can't
+ * tell which. See docs/STATS_API_QUIRKS.md (VALUE).
+ */
 function typedValue(field: string, value: string): string {
    const quoted = /^"([^"]*)"$/.exec(value);
    const type = FILTER_FIELD_TYPES[field];
@@ -144,7 +189,7 @@ function typedValue(field: string, value: string): string {
    return value;
 }
 
-function text(c: Condition): string {
+function conditionText(c: Condition): string {
    return c.raw ?? `${c.field}${c.operator}${c.value}`;
 }
 
@@ -153,26 +198,66 @@ function compare(a: string, b: string): number {
    return a > b ? 1 : 0;
 }
 
-/** Parse, rewrite, sort and join an `and`-only expression */
-function canonical(
+/**
+ * Whether the expression has `or` or parentheses outside quoted values.
+ * Quoted values may contain both (`skaterFullName="Jack or Jill"`,
+ * `teamFullName="X (Y)"`) and must not stop the rewriting.
+ */
+function hasOrOrGroup(exp: string): boolean {
+   let quote: string | null = null;
+   for (let i = 0; i < exp.length; i++) {
+      const ch = exp[i] ?? '';
+      if (quote) {
+         if (ch === quote) quote = null;
+      } else if (ch === '"' || ch === "'") {
+         quote = ch;
+      } else if (ch === '(' || ch === ')') {
+         return true;
+      } else if (/\s/.test(ch) && /^\s+or\s/i.test(exp.slice(i))) {
+         return true;
+      }
+   }
+   return false;
+}
+
+/**
+ * Split an `and`-only expression into conditions. `null` for an expression
+ * with `or` or groups: the endpoints reject those (OPERATOR) and there is
+ * no way to rewrite them without changing what they mean, so the caller
+ * sends the expression as written and gets the endpoint's own error.
+ */
+function parseConditions(exp: string): Condition[] | null {
+   if (hasOrOrGroup(exp)) return null;
+   return splitAnd(exp).map(parseCondition);
+}
+
+function unique<T>(items: T[]): T[] {
+   return [...new Set(items)];
+}
+
+/**
+ * Parse, rewrite, sort and join an `and`-only expression. Sorting is the
+ * CANONICAL_ORDER rule (`cayenneExp` must be ordered by field, `<=` before
+ * `>=`); duplicates are dropped because rewriting can produce repeats.
+ */
+function rewriteConditions(
    exp: string,
    rewrite: (condition: Condition) => Condition[],
 ): string {
    const trimmed = exp.trim();
    if (trimmed === '') return '';
-   if (/[()]/.test(trimmed) || /\sor\s/i.test(trimmed)) return trimmed;
+   const conditions = parseConditions(trimmed);
+   if (conditions === null) return trimmed;
 
-   const seen = new Set<string>();
-   return splitAnd(trimmed)
-      .map(parseCondition)
-      .flatMap((c) => (c.raw === undefined ? rewrite(c) : [c]))
-      .sort(
-         (a, b) =>
-            compare(a.field, b.field) || compare(a.operator, b.operator),
-      )
-      .map(text)
-      .filter((t) => !seen.has(t) && seen.add(t))
-      .join(' and ');
+   return unique(
+      conditions
+         .flatMap((c) => (c.raw === undefined ? rewrite(c) : [c]))
+         .sort(
+            (a, b) =>
+               compare(a.field, b.field) || compare(a.operator, b.operator),
+         )
+         .map(conditionText),
+   ).join(' and ');
 }
 
 /**
@@ -183,15 +268,15 @@ function canonical(
  * `isRookie="1"`), and conditions are sorted by field name with `<=`
  * before `>=`.
  *
- * Expressions with `or` or parentheses are returned unchanged; the
- * endpoints reject them anyway.
+ * Expressions with `or` or parentheses outside quoted values are
+ * returned unchanged; the endpoints reject them anyway (OPERATOR).
  *
  * @example
  * canonicalCayenneExp('seasonId=20242025 and gameTypeId=2')
  * // 'gameTypeId=2 and seasonId<=20242025 and seasonId>=20242025'
  */
 export function canonicalCayenneExp(exp: string): string {
-   return canonical(exp, (c) => {
+   return rewriteConditions(exp, (c) => {
       const value = typedValue(c.field, c.value);
       if (c.field === 'seasonId' && c.operator === '=') {
          return [
@@ -201,42 +286,6 @@ export function canonicalCayenneExp(exp: string): string {
       }
       return [{ ...c, value }];
    });
-}
-
-/** Parse a decimal string into an integer scaled by 10^places */
-function scaled(value: string, places: number): bigint {
-   const negative = value.startsWith('-');
-   const [whole = '', fraction = ''] = value.replace('-', '').split('.');
-   const digits = BigInt(`${whole || '0'}${fraction.padEnd(places, '0')}`);
-   return negative ? -digits : digits;
-}
-
-/** Format an integer scaled by 10^places as a decimal string */
-function unscaled(value: bigint, places: number): string {
-   const sign = value < 0n ? '-' : '';
-   const digits = (value < 0n ? -value : value)
-      .toString()
-      .padStart(places + 1, '0');
-   const whole = digits.slice(0, digits.length - places);
-   const fraction = digits.slice(digits.length - places).replace(/0+$/, '');
-   return `${sign}${whole}${fraction ? `.${fraction}` : ''}`;
-}
-
-function decimalPlaces(value: string): number {
-   return value.split('.')[1]?.length ?? 0;
-}
-
-/** Round a decimal string down (-1) or up (+1) to a whole number */
-function toWhole(value: string, direction: -1 | 1): bigint {
-   const places = decimalPlaces(value);
-   const n = scaled(value, places);
-   const unit = 10n ** BigInt(places);
-   let whole = n / unit; // truncates toward zero
-   if (whole * unit !== n) {
-      if (direction === 1 && n > 0n) whole += 1n;
-      if (direction === -1 && n < 0n) whole -= 1n;
-   }
-   return whole;
 }
 
 /**
@@ -249,6 +298,11 @@ function toWhole(value: string, direction: -1 | 1): bigint {
  * - decimal column: `>x` → `>=x+step`, `<x` → `<=x-step`, with `step`
  *   finer than any stored value, so no value falls between the two
  *
+ * `=` on a whole-number column is not rewritten (there is no `>=`/`<=`
+ * pair to turn a truncated match into the right one without changing the
+ * condition's shape); a fractional `=` is rejected by `factFilterError`
+ * before any request instead.
+ *
  * Columns without a known type are left as written.
  *
  * This and field-types.ts are a workaround meant to be revisited if the
@@ -257,7 +311,7 @@ function toWhole(value: string, direction: -1 | 1): bigint {
  */
 function factCondition(
    c: Condition,
-   report: string | undefined,
+   report: ReportRef | undefined,
 ): Condition {
    if (!report || !NUMBER.test(c.value)) return c;
    const type = statFieldType(report, c.field);
@@ -265,12 +319,16 @@ function factCondition(
    if (type === 'integer') {
       if (operator === '>' || operator === '>=') {
          const bound =
-            operator === '>' ? toWhole(value, -1) + 1n : toWhole(value, 1);
+            operator === '>'
+               ? floorToInteger(value) + 1n
+               : ceilToInteger(value);
          return { field, operator: '>=', value: bound.toString() };
       }
       if (operator === '<' || operator === '<=') {
          const bound =
-            operator === '<' ? toWhole(value, 1) - 1n : toWhole(value, -1);
+            operator === '<'
+               ? ceilToInteger(value) - 1n
+               : floorToInteger(value);
          return { field, operator: '<=', value: bound.toString() };
       }
    }
@@ -280,7 +338,10 @@ function factCondition(
       return {
          field,
          operator: `${operator}=`,
-         value: unscaled(scaled(value, places) + step, places),
+         value: fromScaledInteger(
+            toScaledInteger(value, places) + step,
+            places,
+         ),
       };
    }
    return c;
@@ -292,7 +353,7 @@ function factCondition(
  * into the `>=`/`<=` bounds that select the same rows (see
  * `factCondition`), using the column types in field-types.ts.
  *
- * @param report - `{skater|goalie|team}/{report}`, e.g. `'skater/summary'`
+ * @param report - The report, e.g. `'skater/summary'` (see `reportRef`)
  *
  * @example
  * canonicalFactCayenneExp('gamesPlayed>20', 'goalie/summary')
@@ -300,9 +361,64 @@ function factCondition(
  */
 export function canonicalFactCayenneExp(
    exp: string,
-   report?: string,
+   report?: ReportRef,
 ): string {
-   return canonical(exp, (c) => [factCondition(c, report)]);
+   return rewriteConditions(exp, (c) => [factCondition(c, report)]);
+}
+
+/**
+ * Message for a `factCayenneExp` the library refuses to send, or
+ * `undefined` when it can be sent.
+ *
+ * API behaviour worked around: on a whole-number column the endpoints
+ * truncate a fractional bound instead of comparing it (`gamesPlayed=20.5`
+ * matches `gamesPlayed=20`), with no error, so the caller gets wrong rows.
+ * `>=`/`<=` bounds can be rewritten into the equivalent whole bound
+ * (`factCondition`), but `=` has no equivalent: 20.5 matches no row, and
+ * sending it as 20 or dropping it would change what was asked. So it is
+ * rejected client-side, before any request. Only columns typed 'integer'
+ * in field-types.ts are checked; untyped and decimal columns are left
+ * alone. See docs/STATS_API_QUIRKS.md (`factCayenneExp`).
+ */
+export function factFilterError(
+   exp: string | undefined,
+   report: ReportRef,
+): string | undefined {
+   const conditions = parseConditions(exp?.trim() ?? '');
+   for (const { field, operator, value, raw } of conditions ?? []) {
+      if (
+         raw === undefined &&
+         operator === '=' &&
+         NUMBER.test(value) &&
+         hasFraction(value) &&
+         statFieldType(report, field) === 'integer'
+      ) {
+         return `factCayenneExp ${field}=${value}: ${field} is a whole-number column in the ${report} report and the API would truncate ${value} to a whole number instead of comparing it, returning the wrong rows. Use a whole number.`;
+      }
+   }
+   return undefined;
+}
+
+/**
+ * The failure to return for report parameters that must not be sent, or
+ * `undefined`. `getStats` in skaters/goalies/teams calls this before
+ * fetching and returns the error without making a request.
+ *
+ * @param endpoint - The report's path, for the error's context
+ */
+export function reportParamsError(
+   params: StatsQueryParams,
+   kind: ReportKind,
+   report: string,
+   endpoint: string,
+): ValidationError | undefined {
+   const message = factFilterError(
+      params.factCayenneExp,
+      reportRef(kind, report),
+   );
+   return message === undefined
+      ? undefined
+      : new ValidationError(message, { endpoint });
 }
 
 interface SortItem {
@@ -346,6 +462,12 @@ export function reportSort(
          return trimmed;
       }
       if (!isSortList(parsed)) return trimmed;
+      // An item without a string `property` can't be made valid without
+      // inventing a value. Pass the caller's sort through unchanged and let
+      // the endpoint reject it (SORT) rather than send `"undefined"`.
+      if (!parsed.every((item) => typeof item.property === 'string')) {
+         return trimmed;
+      }
       items = parsed.map((item) => ({
          property: String(item.property),
          direction: direction(item.direction),
@@ -354,10 +476,13 @@ export function reportSort(
       items = [{ property: trimmed, direction: direction(dir) }];
    }
 
+   // SORT rule: a property listed twice is rejected, so keep the first
    const seen = new Set<string>();
-   items = items.filter(
-      ({ property }) => !seen.has(property) && seen.add(property),
-   );
+   items = items.filter(({ property }) => {
+      if (seen.has(property)) return false;
+      seen.add(property);
+      return true;
+   });
    if (!seen.has(idField))
       items.push({ property: idField, direction: 'ASC' });
    return JSON.stringify(items);
@@ -376,6 +501,12 @@ export function reportIdField(
  * Rewrite report parameters into the shape the report endpoints accept.
  * `dir` is folded into `sort`; `limit` defaults to 100 and `start` to 0,
  * since the endpoints require both. Other limits are sent as given.
+ *
+ * `dir` is never sent: the endpoints reject it (PARAM) and the only place
+ * it is meaningful is next to a plain `sort` field name, where it becomes
+ * that item's direction. A `dir` given without a `sort` has no property to
+ * apply to, so it is dropped silently (the request sorts by the row id,
+ * ascending) rather than failing the request.
  */
 export function reportParams(
    params: StatsQueryParams = {},
@@ -401,7 +532,7 @@ export function reportParams(
          : {
               factCayenneExp: canonicalFactCayenneExp(
                  factCayenneExp,
-                 report === undefined ? undefined : `${kind}/${report}`,
+                 report === undefined ? undefined : reportRef(kind, report),
               ),
            }),
       cayenneExp: canonicalCayenneExp(cayenneExp ?? ''),

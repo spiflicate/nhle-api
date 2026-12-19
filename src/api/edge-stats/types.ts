@@ -439,7 +439,14 @@ export interface StatsQueryParams extends Record<string, unknown> {
     */
    sort?: string;
 
-   /** Sort direction for a plain `sort` field: 'asc' (default) or 'desc' */
+   /**
+    * Sort direction for a plain `sort` field: 'asc' (default) or 'desc'.
+    * On reports it is folded into the JSON `sort` and never sent, because
+    * the endpoints reject a `dir` parameter. Without a `sort` field there
+    * is nothing to apply it to, so it is silently ignored (rows come back
+    * ordered by the row id, ascending). It is also ignored when `sort` is a
+    * JSON array, whose items carry their own `direction`.
+    */
    dir?: 'asc' | 'desc';
 
    /**
@@ -463,7 +470,10 @@ export interface StatsQueryParams extends Record<string, unknown> {
    /**
     * Stat thresholds on the report's rows (e.g. `gamesPlayed>20`). Reports
     * rewrite `>`, `<` and fractional bounds on whole-number columns into
-    * the `>=`/`<=` bounds the endpoints accept, by each column's type
+    * the `>=`/`<=` bounds the endpoints accept, by each column's type.
+    * `=` with a fractional value on a whole-number column is rejected with
+    * a `ValidationError` before any request, since the endpoints would
+    * truncate it and return the wrong rows
     */
    factCayenneExp?: string;
 

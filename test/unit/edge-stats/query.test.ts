@@ -3,6 +3,7 @@ import { statFieldType } from '#/api/edge-stats/field-types.ts';
 import {
    canonicalCayenneExp,
    canonicalFactCayenneExp,
+   factFilterError,
    reportParams,
    reportSort,
 } from '#/api/edge-stats/query.ts';
@@ -65,6 +66,36 @@ describe('canonicalCayenneExp', () => {
 
    test('returns an empty string for an empty expression', () => {
       expect(canonicalCayenneExp('  ')).toBe('');
+   });
+});
+
+describe('canonicalCayenneExp or and parentheses', () => {
+   test('still rewrites when `or` is only inside a quoted value', () => {
+      expect(
+         canonicalCayenneExp(
+            'skaterFullName="Jack or Jill" and seasonId=1',
+         ),
+      ).toBe(
+         'seasonId<=1 and seasonId>=1 and skaterFullName="Jack or Jill"',
+      );
+   });
+
+   test('still rewrites when parentheses are only inside a quoted value', () => {
+      expect(
+         canonicalCayenneExp('teamFullName="X (Y)" and gameTypeId = 2'),
+      ).toBe('gameTypeId=2 and teamFullName="X (Y)"');
+   });
+
+   test('leaves an expression with a real `or` or group unchanged', () => {
+      const or = 'gameTypeId = 2 or gameTypeId = 3';
+      expect(canonicalCayenneExp(or)).toBe(or);
+      const group = '(gameTypeId = 2) and seasonId = 1';
+      expect(canonicalCayenneExp(group)).toBe(group);
+   });
+
+   test('a real `or` after a quoted one is still found', () => {
+      const exp = 'a="x or y" or b=1';
+      expect(canonicalCayenneExp(exp)).toBe(exp);
    });
 });
 
@@ -193,7 +224,63 @@ describe('canonicalFactCayenneExp', () => {
    });
 });
 
+describe('factFilterError', () => {
+   test('rejects = with a fractional value on a whole-number column', () => {
+      const error = factFilterError('gamesPlayed=20.5', 'goalie/summary');
+      expect(error).toContain('gamesPlayed');
+      expect(error).toContain('whole-number');
+      expect(error).toContain('truncate');
+   });
+
+   test('allows = with a whole value, however written', () => {
+      expect(
+         factFilterError('gamesPlayed=20', 'goalie/summary'),
+      ).toBeUndefined();
+      expect(
+         factFilterError('gamesPlayed=20.0', 'goalie/summary'),
+      ).toBeUndefined();
+   });
+
+   test('leaves decimal and untyped columns alone', () => {
+      expect(
+         factFilterError('shootingPct=0.15', 'skater/summary'),
+      ).toBeUndefined();
+      expect(
+         factFilterError('mystery=1.5', 'skater/summary'),
+      ).toBeUndefined();
+   });
+
+   test('leaves >= and <= to the rewrite', () => {
+      expect(
+         factFilterError('gamesPlayed>=20.5', 'goalie/summary'),
+      ).toBeUndefined();
+   });
+
+   test('finds the condition among several', () => {
+      expect(
+         factFilterError(
+            'wins>=3 and gamesPlayed = 20.5',
+            'goalie/summary',
+         ),
+      ).toContain('gamesPlayed');
+   });
+
+   test('accepts no expression', () => {
+      expect(factFilterError(undefined, 'goalie/summary')).toBeUndefined();
+   });
+});
+
 describe('reportSort', () => {
+   test('passes through a JSON sort whose items lack a property', () => {
+      for (const sort of [
+         '[{"direction":"DESC"}]',
+         '[{"property":1}]',
+         '[{"property":"points"},{}]',
+      ]) {
+         expect(reportSort(sort, undefined, 'playerId')).toBe(sort);
+      }
+   });
+
    test('turns a field and direction into a JSON sort with the id', () => {
       expect(JSON.parse(reportSort('points', 'desc', 'playerId'))).toEqual([
          { property: 'points', direction: 'DESC' },
@@ -262,6 +349,14 @@ describe('reportParams', () => {
    test('sorts team reports by teamId', () => {
       expect(reportParams({}, 'team').sort).toBe(
          '[{"property":"teamId","direction":"ASC"}]',
+      );
+   });
+
+   test('drops dir when there is no sort to apply it to', () => {
+      const query = reportParams({ dir: 'desc' }, 'skater');
+      expect('dir' in query).toBeFalse();
+      expect(query.sort).toBe(
+         '[{"property":"playerId","direction":"ASC"}]',
       );
    });
 

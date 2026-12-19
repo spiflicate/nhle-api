@@ -26,10 +26,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-   REPORT_FIELDS,
-   UNTYPED_STAT_FIELDS,
-} from '#/api/edge-stats/field-types.ts';
+import { isKnownStatField } from '#/api/edge-stats/field-types.ts';
 import type { Template } from './discover/extract.ts';
 import {
    type Api,
@@ -137,14 +134,6 @@ export interface ScanResult {
    factFields: Record<string, string[]>;
 }
 
-/** Whether field-types.ts lists a report column, typed or untyped */
-export function knownFactField(report: string, field: string): boolean {
-   return (
-      (REPORT_FIELDS[report]?.includes(field) ?? false) ||
-      (UNTYPED_STAT_FIELDS[report]?.includes(field) ?? false)
-   );
-}
-
 /** Library paths no scanned request matched, per API */
 export type Unseen = Array<{ api: Api; path: string }>;
 
@@ -154,7 +143,6 @@ export function judge(
    library: Library,
    ignore: Ignore,
    declared: Record<ReportEntity, Set<string>>,
-   known: (report: string, field: string) => boolean = knownFactField,
 ): { findings: Finding[]; unseen: Unseen } {
    const pathFindings: Array<Finding & { kind: 'path' }> = [];
    const others: Finding[] = [];
@@ -197,7 +185,7 @@ export function judge(
       ([a], [b]) => a.localeCompare(b),
    )) {
       for (const field of fields) {
-         if (!known(report, field)) {
+         if (!isKnownStatField(report, field)) {
             others.push({ kind: 'factField', report, field });
          }
       }
@@ -331,7 +319,7 @@ export function renderReport(
    } else {
       out.push(renderFindings(findings, firstSeen));
       out.push(
-         '**Resolving:** wrap an endpoint by adding its path to the `paths.ts` of its API (with a function, types and a drift check), or add the path to `scripts/discover/ignore.json` with the reason it is not one to wrap (a site route, an asset). A missing report name goes in the `SkaterReport` / `GoalieReport` / `TeamReport` union in `src/api/edge-stats/types.ts`. Untyped report columns: run `bun scripts/stats-field-types.ts` and commit `src/api/edge-stats/field-types.ts`.',
+         '**Resolving:** wrap an endpoint by adding its path to the `paths.ts` of its API (with a function, types and a drift check), or add the path to `scripts/discover/ignore.json` with the reason it is not one to wrap (a site route, an asset). A missing report name goes in the `SkaterReport` / `GoalieReport` / `TeamReport` union in `src/api/edge-stats/types.ts`. Report columns missing from the type table: run `bun scripts/stats-field-types.ts` and commit `src/api/edge-stats/field-types.ts`.',
          '',
       );
    }

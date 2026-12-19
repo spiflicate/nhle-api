@@ -12,25 +12,51 @@
  * this reads them from the JSON of live rows: decimal columns are written
  * with a decimal point (`0.50000`), whole-number ones without.
  *
- * The type belongs to a report's column, not the field name
- * (`timeOnIcePerGame` is a decimal in skater `summary`, a whole number in
- * skater `penalties`), so each report is typed separately: sampled for a
- * regular season, the playoffs before it, per-game rows and 2003-04 (the
- * last season with ties). A column seen
- * with a decimal point in any sample is a decimal; decimal columns print
- * one even for whole values (`1290.0000`). Columns with no data keep their
- * previous type, or stay untyped (query.ts then leaves them alone).
+ * How a type is inferred (each rule exists because of a way this went
+ * wrong or could):
+ *
+ * - Per report, not per field name: `timeOnIcePerGame` is a decimal in
+ *   skater `summary`, a whole number in skater `penalties`.
+ * - Samples: the last finished regular season, the playoffs of the season
+ *   before it, per-game rows (`isGame=true`) and 2003-04 (the last season
+ *   with ties, so the `ties` columns have data). The seasons are derived
+ *   from `componentSeason` at run time, so the script doesn't go stale.
+ * - Decimal columns always print a decimal point, even for whole values
+ *   (`1290.0000`), so a column seen with a decimal point in any sample is
+ *   a decimal, and a column with data but no decimal point anywhere is a
+ *   whole-number column. Season rows and game rows can disagree; the
+ *   decimal wins (an integer rewrite of a decimal column would be wrong,
+ *   the reverse only costs precision nobody has) and the conflict is
+ *   printed.
+ * - What a run observed beats what the file said before. A column that
+ *   had data this run takes the type this run saw, so a column the NHL
+ *   changes from decimal to integer is corrected, not kept decimal
+ *   forever. Only a column with no data this run (an empty report, a
+ *   stat no sampled season has) keeps its previous type, or stays untyped
+ *   (query.ts then leaves it alone).
+ * - Every column whose type changed against the previous file is printed
+ *   (report, field, old -> new): check them when reviewing the diff.
+ * - The table is rebuilt from `/config`, so a column or report that
+ *   `/config`'s `resultFilters` no longer lists is dropped from the file.
+ *
  * The weekly discovery check (`bun run discover`) lists `resultFilters`
- * that have no type, which is the cue to run this again.
+ * that are in neither the typed nor the untyped table, which is the cue
+ * to run this again.
  *
  * The table is a workaround for the API, meant to be revisited: see "Why
  * the column-type table exists, and when to remove it" in
  * docs/STATS_API_QUIRKS.md.
  */
 import { execFileSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { StatFieldType } from '#/api/edge-stats/field-types.ts';
+import {
+   fetchStatsConfig,
+   isRecord,
+   type ReportEntity,
+   resultFiltersFromConfig,
+} from './discover/sources.ts';
 
 const OUT = join(
    import.meta.dir,
@@ -39,24 +65,87 @@ const OUT = join(
 );
 const BASE = 'https://api.nhle.com/stats/rest/en';
 const HEADERS = { 'User-Agent': 'nhle-api field types' };
-const ENTITIES = {
-   playerReportData: { path: 'skater', id: 'playerId' },
-   goalieReportData: { path: 'goalie', id: 'playerId' },
-   teamReportData: { path: 'team', id: 'teamId' },
-} as const;
 
-/** The season the samples come from: the last finished regular season */
-const SEASON = 20252026;
-const SAMPLES = [
-   { gameType: 2, season: SEASON, isGame: false },
-   { gameType: 3, season: SEASON - 10001, isGame: false },
-   { gameType: 2, season: SEASON, isGame: true },
-   // The last season with ties, so the `ties` columns have data
-   { gameType: 2, season: 20032004, isGame: false },
-];
+/** The column report rows are sorted by, per entity */
+const ID_FIELD: Record<ReportEntity, string> = {
+   skater: 'playerId',
+   goalie: 'playerId',
+   team: 'teamId',
+};
 
-interface ReportConfig {
-   resultFilters?: string[];
+/** One season's id is `startYear` then `startYear + 1`: 20252026 */
+const SEASON_STEP = 10001;
+
+export interface Sample {
+   gameType: number;
+   season: number;
+   isGame: boolean;
+}
+
+export type TypeMap = Record<string, StatFieldType>;
+
+/** Total order for sorting keys (a bare `a < b ? -1 : 1` never returns 0) */
+export function compareKeys(a: string, b: string): number {
+   return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Sort `[key, value]` entries by key */
+export function byKey(
+   [a]: [string, unknown],
+   [b]: [string, unknown],
+): number {
+   return compareKeys(a, b);
+}
+
+export function isStatFieldType(value: unknown): value is StatFieldType {
+   return value === 'integer' || value === 'decimal';
+}
+
+/**
+ * The seasons to sample, from `componentSeason`'s response
+ * (`{data: [{seasonId, ...}]}`). Its newest `seasonId` is the season in
+ * progress (or about to start), so the last finished regular season is the
+ * one before it, and the playoffs sampled are the ones before that (the
+ * newest playoffs are certainly over, but two seasons back keeps the
+ * choice independent of whether the current playoffs have started).
+ */
+export function sampleSeasons(body: unknown): {
+   regular: number;
+   playoffs: number;
+} {
+   const rows = isRecord(body) ? body.data : undefined;
+   if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('componentSeason has no data rows');
+   }
+   let current = 0;
+   for (const row of rows) {
+      const id = isRecord(row) ? row.seasonId : undefined;
+      if (typeof id !== 'number' || !Number.isInteger(id)) {
+         throw new Error('componentSeason row has no integer seasonId');
+      }
+      const start = Math.floor(id / 10000);
+      if (id % 10000 !== start + 1) {
+         throw new Error(`componentSeason seasonId ${id} is not YYYYYYYY`);
+      }
+      current = Math.max(current, id);
+   }
+   return {
+      regular: current - SEASON_STEP,
+      playoffs: current - 2 * SEASON_STEP,
+   };
+}
+
+export function buildSamples(seasons: {
+   regular: number;
+   playoffs: number;
+}): Sample[] {
+   return [
+      { gameType: 2, season: seasons.regular, isGame: false },
+      { gameType: 3, season: seasons.playoffs, isGame: false },
+      { gameType: 2, season: seasons.regular, isGame: true },
+      // The last season with ties, so the `ties` columns have data
+      { gameType: 2, season: 20032004, isGame: false },
+   ];
 }
 
 async function get(url: string): Promise<string> {
@@ -69,44 +158,114 @@ async function get(url: string): Promise<string> {
  * Number literals of every top-level row field, as written in the JSON.
  * Report rows are flat, so a regex over `"field":value` pairs is enough.
  */
-function literals(body: string): Array<[field: string, literal: string]> {
+export function literals(
+   body: string,
+): Array<[field: string, literal: string]> {
    return [...body.matchAll(/"(\w+)":(-?\d+(?:\.\d+)?)(?=[,}])/g)].map(
       (m) => [m[1] as string, m[2] as string],
    );
 }
 
-type TypeMap = Record<string, StatFieldType>;
+/**
+ * Record what a sample's literals say about each column in `into`: a
+ * decimal point anywhere makes it `decimal`, otherwise it's `integer`.
+ * @returns the most decimal places seen
+ */
+export function observe(
+   into: Map<string, StatFieldType>,
+   found: Array<[field: string, literal: string]>,
+): number {
+   let maxDecimals = 0;
+   for (const [field, literal] of found) {
+      const decimals = literal.split('.')[1]?.length ?? 0;
+      maxDecimals = Math.max(maxDecimals, decimals);
+      if (decimals > 0) into.set(field, 'decimal');
+      else if (!into.has(field)) into.set(field, 'integer');
+   }
+   return maxDecimals;
+}
 
-/** The types currently in field-types.ts, as `report -> field -> type` */
-async function previousTypes(): Promise<Map<string, TypeMap>> {
+/** Season rows and game rows of one column combined: a decimal wins */
+export function combineModes(
+   season: StatFieldType | undefined,
+   game: StatFieldType | undefined,
+): StatFieldType | undefined {
+   return season === 'decimal' || game === 'decimal'
+      ? 'decimal'
+      : (season ?? game);
+}
+
+/**
+ * The type to write: what this run observed, else (no data this run) the
+ * previous one. Never "decimal once, decimal forever": see the header.
+ */
+export function resolveType(
+   observed: StatFieldType | undefined,
+   before: StatFieldType | undefined,
+): StatFieldType | undefined {
+   return observed ?? before;
+}
+
+type PreviousExports = {
+   STAT_FIELD_TYPES: Readonly<TypeMap>;
+   STAT_FIELD_TYPE_EXCEPTIONS: Readonly<Record<string, Readonly<TypeMap>>>;
+   REPORT_FIELDS: Readonly<Record<string, readonly string[]>>;
+};
+
+function isTypeMap(value: unknown): value is TypeMap {
+   return isRecord(value) && Object.values(value).every(isStatFieldType);
+}
+
+/** Check the exports of an existing field-types.ts have the expected shape */
+export function isPreviousExports(mod: unknown): mod is PreviousExports {
+   if (!isRecord(mod)) return false;
+   const { STAT_FIELD_TYPES, STAT_FIELD_TYPE_EXCEPTIONS, REPORT_FIELDS } =
+      mod;
+   return (
+      isTypeMap(STAT_FIELD_TYPES) &&
+      isRecord(STAT_FIELD_TYPE_EXCEPTIONS) &&
+      Object.values(STAT_FIELD_TYPE_EXCEPTIONS).every(isTypeMap) &&
+      isRecord(REPORT_FIELDS) &&
+      Object.values(REPORT_FIELDS).every(
+         (fields) =>
+            Array.isArray(fields) &&
+            fields.every((f) => typeof f === 'string'),
+      )
+   );
+}
+
+/** The types in a field-types.ts's exports, as `report -> field -> type` */
+export function previousTypesOf(mod: unknown): Map<string, TypeMap> {
+   if (!isPreviousExports(mod)) {
+      throw new Error(
+         'field-types.ts does not export STAT_FIELD_TYPES, STAT_FIELD_TYPE_EXCEPTIONS and REPORT_FIELDS in the expected shape',
+      );
+   }
    const out = new Map<string, TypeMap>();
-   try {
-      const mod = (await import('#/api/edge-stats/field-types.ts')) as {
-         STAT_FIELD_TYPES?: Readonly<TypeMap>;
-         STAT_FIELD_TYPE_EXCEPTIONS?: Readonly<
-            Record<string, Readonly<TypeMap>>
-         >;
-         REPORT_FIELDS?: Readonly<Record<string, readonly string[]>>;
-      };
-      for (const [report, fields] of Object.entries(
-         mod.REPORT_FIELDS ?? {},
-      )) {
-         const types: TypeMap = {};
-         for (const field of fields) {
-            const type =
-               mod.STAT_FIELD_TYPE_EXCEPTIONS?.[report]?.[field] ??
-               mod.STAT_FIELD_TYPES?.[field];
-            if (type) types[field] = type;
-         }
-         out.set(report, types);
+   for (const [report, fields] of Object.entries(mod.REPORT_FIELDS)) {
+      const types: TypeMap = {};
+      for (const field of fields) {
+         const type =
+            mod.STAT_FIELD_TYPE_EXCEPTIONS[report]?.[field] ??
+            mod.STAT_FIELD_TYPES[field];
+         if (type) types[field] = type;
       }
-   } catch {
-      // first run
+      out.set(report, types);
    }
    return out;
 }
 
-function sampleQuery(id: string, sample: (typeof SAMPLES)[number]): string {
+/**
+ * The types currently in field-types.ts. Only a missing file (the first
+ * run) is tolerated; a file that fails to import or has the wrong shape
+ * throws, so a broken file isn't silently regenerated from nothing.
+ */
+async function previousTypes(): Promise<Map<string, TypeMap>> {
+   if (!existsSync(OUT)) return new Map();
+   return previousTypesOf(await import('#/api/edge-stats/field-types.ts'));
+}
+
+function sampleQuery(id: string, sample: Sample): string {
    return new URLSearchParams({
       isAggregate: 'false',
       isGame: String(sample.isGame),
@@ -118,10 +277,14 @@ function sampleQuery(id: string, sample: (typeof SAMPLES)[number]): string {
 }
 
 async function main(): Promise<void> {
-   const config = JSON.parse(await get(`${BASE}/config`)) as Record<
-      string,
-      Record<string, Record<string, ReportConfig>> | undefined
-   >;
+   const config = await fetchStatsConfig();
+   const filtersByReport = resultFiltersFromConfig(config);
+   const samples = buildSamples(
+      sampleSeasons(JSON.parse(await get(`${BASE}/componentSeason`))),
+   );
+   console.log(
+      `sampling ${samples.map((x) => `${x.isGame ? 'game ' : ''}type ${x.gameType} ${x.season}`).join(', ')}`,
+   );
    const previous = await previousTypes();
 
    /** report -> field -> type, for each report's `resultFilters` */
@@ -129,64 +292,54 @@ async function main(): Promise<void> {
    const untyped: string[] = [];
    const untypedByReport: Record<string, string[]> = {};
    const modeConflicts: string[] = [];
+   const changes: string[] = [];
    let maxDecimals = 0;
 
-   for (const [key, { path, id }] of Object.entries(ENTITIES)) {
-      const reports = config[key];
-      if (!reports) throw new Error(`/config has no ${key}`);
-      for (const [report, modes] of Object.entries(reports)) {
-         const name = `${path}/${report}`;
-         const filters = new Set<string>();
-         for (const mode of Object.values(modes)) {
-            for (const f of mode.resultFilters ?? []) filters.add(f);
-         }
-         if (filters.size === 0) continue;
+   for (const [name, fields] of Object.entries(filtersByReport)) {
+      if (fields.length === 0) continue;
+      const entity = name.slice(0, name.indexOf('/')) as ReportEntity;
+      const id = ID_FIELD[entity];
 
-         // field -> type seen, per sample mode (season rows / game rows)
-         const seen = {
-            season: new Map<string, StatFieldType>(),
-            game: new Map<string, StatFieldType>(),
-         };
-         for (const sample of SAMPLES) {
-            const body = await get(
-               `${BASE}/${name}?${sampleQuery(id, sample)}`,
-            );
-            const into = sample.isGame ? seen.game : seen.season;
-            for (const [field, literal] of literals(body)) {
-               const decimals = literal.split('.')[1]?.length ?? 0;
-               maxDecimals = Math.max(maxDecimals, decimals);
-               if (decimals > 0) into.set(field, 'decimal');
-               else if (!into.has(field)) into.set(field, 'integer');
-            }
-            await new Promise((resolve) => setTimeout(resolve, 150));
-         }
-
-         const types: TypeMap = {};
-         for (const field of [...filters].sort()) {
-            const s = seen.season.get(field);
-            const g = seen.game.get(field);
-            if (s && g && s !== g)
-               modeConflicts.push(
-                  `${name}.${field} (season ${s}, game ${g})`,
-               );
-            const now =
-               s === 'decimal' || g === 'decimal' ? 'decimal' : (s ?? g);
-            const before = previous.get(name)?.[field];
-            const type =
-               now === 'decimal' || before === 'decimal'
-                  ? 'decimal'
-                  : (now ?? before);
-            if (type) types[field] = type;
-            else {
-               untyped.push(`${name}.${field}`);
-               untypedByReport[name] = [
-                  ...(untypedByReport[name] ?? []),
-                  field,
-               ];
-            }
-         }
-         byReport.set(name, types);
+      // field -> type seen, per sample mode (season rows / game rows)
+      const seen = {
+         season: new Map<string, StatFieldType>(),
+         game: new Map<string, StatFieldType>(),
+      };
+      for (const sample of samples) {
+         const body = await get(
+            `${BASE}/${name}?${sampleQuery(id, sample)}`,
+         );
+         maxDecimals = Math.max(
+            maxDecimals,
+            observe(
+               sample.isGame ? seen.game : seen.season,
+               literals(body),
+            ),
+         );
+         await new Promise((resolve) => setTimeout(resolve, 150));
       }
+
+      const types: TypeMap = {};
+      for (const field of fields) {
+         const s = seen.season.get(field);
+         const g = seen.game.get(field);
+         if (s && g && s !== g)
+            modeConflicts.push(`${name}.${field} (season ${s}, game ${g})`);
+         const before = previous.get(name)?.[field];
+         const type = resolveType(combineModes(s, g), before);
+         if (type) {
+            types[field] = type;
+            if (before && before !== type)
+               changes.push(`${name}.${field}: ${before} -> ${type}`);
+         } else {
+            untyped.push(`${name}.${field}`);
+            untypedByReport[name] = [
+               ...(untypedByReport[name] ?? []),
+               field,
+            ];
+         }
+      }
+      byReport.set(name, types);
    }
 
    // One type per field (the most common), plus per-report exceptions
@@ -199,15 +352,11 @@ async function main(): Promise<void> {
       }
    }
    const defaults: TypeMap = {};
-   for (const [field, c] of [...counts].sort(([a], [b]) =>
-      a < b ? -1 : 1,
-   )) {
+   for (const [field, c] of [...counts].sort(byKey)) {
       defaults[field] = c.decimal > c.integer ? 'decimal' : 'integer';
    }
    const exceptions: Record<string, TypeMap> = {};
-   for (const [report, types] of [...byReport].sort(([a], [b]) =>
-      a < b ? -1 : 1,
-   )) {
+   for (const [report, types] of [...byReport].sort(byKey)) {
       for (const [field, type] of Object.entries(types)) {
          if (defaults[field] === type) continue;
          exceptions[report] = { ...exceptions[report], [field]: type };
@@ -221,7 +370,7 @@ async function main(): Promise<void> {
          )
          .join('\n');
    const reportFields = [...byReport]
-      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .sort(byKey)
       .map(([report, types]): [string, string] => [
          report,
          `[${Object.keys(types)
@@ -289,7 +438,7 @@ ${obj(reportFields, '   ')}
 export const UNTYPED_STAT_FIELDS: Readonly<Record<string, readonly string[]>> = {
 ${obj(
    Object.entries(untypedByReport)
-      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .sort(byKey)
       .map(([report, fields]): [string, string] => [
          report,
          `[${fields.map((f) => `'${f}'`).join(', ')}]`,
@@ -297,6 +446,14 @@ ${obj(
    '   ',
 )}
 };
+
+/** Whether a report's column is listed in this table, typed or not */
+export function isKnownStatField(report: string, field: string): boolean {
+   return (
+      (REPORT_FIELDS[report]?.includes(field) ?? false) ||
+      (UNTYPED_STAT_FIELDS[report]?.includes(field) ?? false)
+   );
+}
 
 /**
  * The type of a report's column, or undefined when the report doesn't
@@ -327,10 +484,14 @@ export function statFieldType(
    );
    if (untyped.length)
       console.log(`untyped (no data): ${untyped.join(', ')}`);
+   if (changes.length)
+      console.log(
+         `types changed since the previous file (check the diff):\n  ${changes.join('\n  ')}`,
+      );
    if (modeConflicts.length)
       console.log(
          `season/game type conflicts (typed as decimal): ${modeConflicts.join(', ')}`,
       );
 }
 
-await main();
+if (import.meta.main) await main();

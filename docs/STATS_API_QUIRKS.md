@@ -14,7 +14,7 @@ All observations: live requests on 2026-12-18.
 
 | Quirk | Rule | Library |
 |---|---|---|
-| Only `cayenneExp`, `factCayenneExp`, `sort`, `isAggregate`, `isGame`, `start` and `limit` are accepted. Anything else (`dir`, `include`, `exclude`) is rejected | `PARAM` | Rewrites `dir` into `sort` and doesn't send it; passes others through to be rejected |
+| Only `cayenneExp`, `factCayenneExp`, `sort`, `isAggregate`, `isGame`, `start` and `limit` are accepted. Anything else (`dir`, `include`, `exclude`) is rejected | `PARAM` | Rewrites `dir` into `sort` and doesn't send it (a `dir` without a `sort` has no property to apply to and is silently dropped; rows come back ordered by the row id); passes others through to be rejected |
 | `isAggregate`, `isGame`, `sort`, `start` and `limit` are all required, even when they would be defaults | `PARAM` | Rewrites: defaults `false`, `false`, row id, `0`, `100` |
 | Booleans must be lower-case `true`/`false` (`False` and `0` are rejected) | `PARAM` | Rewrites (sends JS booleans) |
 | Order of query parameters doesn't matter | — | — |
@@ -34,8 +34,8 @@ All observations: live requests on 2026-12-18.
 | No spaces around operators: `gameTypeId = 2` is rejected | `GAME_TYPE`, `SEASON` (named after the field) | Rewrites |
 | `and` must be lower case; `AND` is rejected | `GAME_TYPE` | Rewrites |
 | Strings must be double-quoted: `positionCode="C"` works, `positionCode='C'` is rejected | `CANONICAL` | Rewrites single quotes when the value contains no quote |
-| Values must have their field's type: numbers unquoted (`franchiseId="5"` is rejected), strings quoted (`positionCode=C` is rejected). `isRookie` is a string field whose values look like numbers: only `isRookie="1"` / `"0"` work | `VALUE` | Rewrites for the fields in [Filter fields](#filter-fields) (`isRookie=1` → `isRookie="1"`); for other fields, quotes a non-numeric unquoted value |
-| `or`, parentheses, `in` and `!=` are rejected | `OPERATOR` | Caller (left unchanged) |
+| Values must have their field's type: numbers unquoted (`franchiseId="5"` is rejected), strings quoted (`positionCode=C` is rejected). `isRookie` is a string field whose values look like numbers: only `isRookie="1"` / `"0"` work | `VALUE` | Rewrites for the fields in [Filter fields](#filter-fields) (`isRookie=1` → `isRookie="1"`); for other fields, quotes a non-numeric unquoted value (see [Quoting unknown fields](#quoting-unknown-fields)) |
+| `or`, parentheses, `in` and `!=` are rejected | `OPERATOR` | Caller (left unchanged). Only `or` and parentheses outside quoted values count: `skaterFullName="Jack or Jill"` is still rewritten |
 | `playerId` and `gameId` filters are rejected, also with `isGame`/`isAggregate` | `GAME_OR_PLAYER_ID` | Caller |
 | `teamId` filters are rejected; use `franchiseId` | `TEAM` | Caller |
 | Stat thresholds (`gamesPlayed>=10`) are rejected here; put them in `factCayenneExp` | `UNSUPPORTED` | Caller |
@@ -64,6 +64,10 @@ Tested on skater `summary` (and goalie `summary` for `decision`). All exact matc
 
 The library's table of these field types is `FILTER_FIELD_TYPES` in `src/api/edge-stats/query.ts`.
 
+#### Quoting unknown fields
+
+For a field that isn't in `FILTER_FIELD_TYPES`, the library double-quotes a non-numeric unquoted value (`someCode=ABC` → `someCode="ABC"`) and leaves numbers alone. Live probing on 2026-12-18 showed every unquoted non-numeric value is rejected with `VALUE` (`nationalityCode=CAN`, `positionCode=C`, `homeRoad=H`, `isRookie=true`), so quoting turns a request that was certain to fail into a valid one, or into the same rejection (for instance when the field can't be filtered at all). It doesn't change a request that would have worked. Numeric values of unknown fields are left as written, since the library can't tell a number from a numeric string such as `isRookie="1"`. This was tested on the fields listed above only, not on every field.
+
 ### `gameDate` ranges
 
 Instead of a season, per-game rows can be filtered by date. The format is unusual:
@@ -85,7 +89,7 @@ Filters on the aggregated stats (e.g. goalies with at least 21 games).
 | Quirk | Rule | Library |
 |---|---|---|
 | Only `>=`, `<=` and `=`: `gamesPlayed>20` is rejected | `FACT_FILTER` | Rewrites `>`/`<` for typed columns (see below) |
-| A fractional bound on a whole-number column is truncated, not compared: `gamesPlayed>=20.5` acts as `>=20`, `<=20.9` as `<=20`, `=20.5` as `=20`. No error, just the wrong rows | — | Rewrites `>=`/`<=` (see below); `=` is left as written |
+| A fractional bound on a whole-number column is truncated toward zero, not compared: `gamesPlayed>=20.5` acts as `>=20`, `<=20.9` as `<=20`, `=20.5` as `=20`; for negatives `plusMinus<=-2.5` acts as `<=-2` and `<=-0.5` as `<=0`. No error, just the wrong rows | — | Rewrites `>=`/`<=` (see below); **rejects** `=` with a fractional value client-side (see below). Untyped and decimal columns are left alone |
 | Decimal columns are compared at the precision the report prints them with: `timeOnIcePerGame=1132.57317` matches in skater `timeonice` (5 decimals) but not in `summary` (4) | — | — |
 | Whether a column holds whole numbers or decimals depends on the report, not the field: `timeOnIcePerGame` is a decimal in skater `summary`, `timeonice` and `realtime`, a whole number in `penalties` and `faceoffpercentages` | — | Looks types up per report |
 | No spaces around operators | `FACT_FILTER` | Rewrites |
@@ -106,10 +110,15 @@ With each report column's type, `canonicalFactCayenneExp` (`src/api/edge-stats/q
 | whole number | `gamesPlayed<=20.5` | `gamesPlayed<=20` |
 | decimal | `shootingPct>0.15` | `shootingPct>=0.150000001` |
 | decimal | `shootingPct<0.15` | `shootingPct<=0.149999999` |
+| whole number | `gamesPlayed=20.5` | not sent: `ValidationError` |
 
 The decimal step is 10<sup>-p</sup>, where p is the larger of the bound's own decimal places and the most decimal places any column holds plus 3 (6 + 3 = 9 when generated). Both the stored values and the bound are multiples of the step, so no value lies strictly between `x` and `x + step`, and `>= x + step` is the same as `> x`. The arithmetic is done on the decimal string, so no floating-point error creeps in. Columns without a known type are sent as written, so the worst case is the endpoint's own `FACT_FILTER` error, never different rows.
 
+**Why `=` is rejected instead of rewritten:** `gamesPlayed=20.5` can match no row (a whole-number column never holds 20.5), but the API truncates it to `=20` and returns the 20-game rows (likewise `plusMinus=-2.5` is truncated toward zero to `=-2`). There is no `>=`/`<=` pair that keeps the meaning, and sending `=20` or dropping the condition would silently change what was asked, so the library returns `{ success: false, error: ValidationError }` from `getStats` (and the `getStatsWith*` functions built on it) without making a request. The message names the column and says the API would truncate the value. A whole value written with a fraction (`gamesPlayed=20.0`) is fine, as it truncates to itself. Only columns typed `integer` are checked; a decimal or untyped column's `=` goes out as written. `factFilterError` in `query.ts` does the check.
+
 Checked against the live API on 2026-12-18: for 16 bounds (whole-number, decimal and negative, fractional bounds, and `timeOnIcePerGame` in both `summary` and `penalties`), the `total` of the rewritten request equalled the count of rows matching the strict bound in the full, unfiltered report.
+
+Negative bounds were checked separately (2026-12-18, skater `summary` `plusMinus`, 2024-25): raw, the API treats `-2.5` as `-2` and `-0.5` as `0` (truncation toward zero), so `plusMinus<=-2.5` returns 430 rows instead of 374. The library sends whole bounds (`<=-3`), and 12 negative and near-zero bounds (`>`, `<`, `>=`, `<=` around `-2.5`, `-2`, `-0.5`, `0.5`) all matched exact counts over the full report.
 
 ### Column types
 

@@ -1595,6 +1595,14 @@ export const UNTYPED_STAT_FIELDS: Readonly<
    'team/shootout': ['ties'],
 };
 
+/** Whether a report's column is listed in this table, typed or not */
+export function isKnownStatField(report: string, field: string): boolean {
+   return (
+      (REPORT_FIELDS[report]?.includes(field) ?? false) ||
+      (UNTYPED_STAT_FIELDS[report]?.includes(field) ?? false)
+   );
+}
+
 /**
  * The type of a report's column, or undefined when the report doesn't
  * list it or it couldn't be typed.

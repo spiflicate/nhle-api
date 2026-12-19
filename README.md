@@ -133,6 +133,8 @@ Report endpoints return `{ data, total }` and take `cayenneExp`, `factCayenneExp
 
 - `cayenneExp` needs a season or a `gameDate` range, and only `and`: no `or`, groups or `in`. Stat thresholds go in `factCayenneExp`; the endpoints only accept `>=`/`<=`/`=` there and truncate fractional bounds on whole-number columns, so the library rewrites `>`, `<` and fractional bounds into ones that select the same rows (`gamesPlayed>20` is sent as `gamesPlayed>=21`)
 - `playerId`, `gameId` and `teamId` filters are rejected; filter teams by `franchiseId`
+- `sort` is a field name (with `dir`) or a JSON array; the row id is added as the last key. `dir` is folded into `sort` and never sent, so a `dir` without a `sort` is silently ignored (rows are ordered by the row id)
+- `factCayenneExp` `=` with a fractional value on a whole-number column (`gamesPlayed=20.5`) is returned as a `ValidationError` without a request: the endpoints would truncate it to 20 and return the wrong rows, with no error
 - `limit` is 1-100 and `start` a multiple of it; page through larger results yourself (`limit: -1` is rejected). At most 10,000 rows can be read: a `total` of exactly 10000 means the query needs narrowing
 - Other parameters (`include`, `exclude`) are rejected
 

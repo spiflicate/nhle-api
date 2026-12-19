@@ -253,47 +253,104 @@ export function declaredReports(
    return out;
 }
 
+/** A non-null, non-array object */
+export function isRecord(value: unknown): value is Record<string, unknown> {
+   return (
+      typeof value === 'object' && value !== null && !Array.isArray(value)
+   );
+}
+
+/**
+ * The Stats API's `/config`, checked only as far as every consumer needs:
+ * a JSON object. Each reader below checks the part of it that it reads, so
+ * a reshaped `/config` fails with a message naming what moved instead of
+ * a `TypeError` on `undefined`.
+ */
+export function parseStatsConfig(json: unknown): Record<string, unknown> {
+   if (!isRecord(json)) throw new Error('/config is not a JSON object');
+   return json;
+}
+
+/** Fetch and check `/config` */
+export async function fetchStatsConfig(): Promise<Record<string, unknown>> {
+   return parseStatsConfig(
+      JSON.parse(await text('https://api.nhle.com/stats/rest/en/config')),
+   );
+}
+
+/** The `{report: {mode: {...}}}` object of one entity in `/config` */
+function configEntity(
+   config: Record<string, unknown>,
+   entity: ReportEntity,
+): Record<string, unknown> {
+   const key = CONFIG_KEYS[entity];
+   const reports = config[key];
+   if (!isRecord(reports)) throw new Error(`/config has no ${key} object`);
+   return reports;
+}
+
 /** The report names `/config` lists, per entity */
-export async function configReports(): Promise<
-   Record<ReportEntity, string[]>
-> {
-   const config = JSON.parse(
-      await text('https://api.nhle.com/stats/rest/en/config'),
-   ) as Record<string, Record<string, unknown> | undefined>;
+export function reportsFromConfig(
+   config: Record<string, unknown>,
+): Record<ReportEntity, string[]> {
    const out = {} as Record<ReportEntity, string[]>;
-   for (const [entity, key] of Object.entries(CONFIG_KEYS)) {
-      const reports = config[key];
-      if (!reports) throw new Error(`/config has no ${key}`);
-      out[entity as ReportEntity] = Object.keys(reports);
+   for (const entity of Object.keys(CONFIG_KEYS) as ReportEntity[]) {
+      out[entity] = Object.keys(configEntity(config, entity));
    }
    return out;
 }
 
+/** The report names `/config` lists, per entity */
+export async function configReports(): Promise<
+   Record<ReportEntity, string[]>
+> {
+   return reportsFromConfig(await fetchStatsConfig());
+}
+
 /**
  * The `resultFilters` (columns `factCayenneExp` filters on) of every
- * report `/config` lists, keyed `{skater|goalie|team}/{report}`
+ * report in a `/config`, keyed `{skater|goalie|team}/{report}`. A report's
+ * modes (`{mode: {resultFilters}}`) are merged and the fields sorted.
  */
-export async function configResultFilters(): Promise<
-   Record<string, string[]>
-> {
-   const config = JSON.parse(
-      await text('https://api.nhle.com/stats/rest/en/config'),
-   ) as Record<
-      string,
-      | Record<string, Record<string, { resultFilters?: string[] }>>
-      | undefined
-   >;
+export function resultFiltersFromConfig(
+   config: Record<string, unknown>,
+): Record<string, string[]> {
    const out: Record<string, string[]> = {};
-   for (const [entity, key] of Object.entries(CONFIG_KEYS)) {
-      const reports = config[key];
-      if (!reports) throw new Error(`/config has no ${key}`);
-      for (const [report, modes] of Object.entries(reports)) {
+   for (const entity of Object.keys(CONFIG_KEYS) as ReportEntity[]) {
+      for (const [report, modes] of Object.entries(
+         configEntity(config, entity),
+      )) {
+         const where = `/config ${CONFIG_KEYS[entity]}.${report}`;
+         if (!isRecord(modes)) throw new Error(`${where} is not an object`);
          const fields = new Set<string>();
-         for (const mode of Object.values(modes)) {
-            for (const field of mode.resultFilters ?? []) fields.add(field);
+         for (const [mode, body] of Object.entries(modes)) {
+            if (!isRecord(body)) {
+               throw new Error(`${where}.${mode} is not an object`);
+            }
+            const filters = body.resultFilters;
+            if (filters === undefined) continue;
+            if (
+               !Array.isArray(filters) ||
+               !filters.every((f) => typeof f === 'string')
+            ) {
+               throw new Error(
+                  `${where}.${mode}.resultFilters is not a list of strings`,
+               );
+            }
+            for (const field of filters) fields.add(field);
          }
          out[`${entity}/${report}`] = [...fields].sort();
       }
    }
    return out;
+}
+
+/**
+ * The `resultFilters` of every report `/config` lists, keyed
+ * `{skater|goalie|team}/{report}`
+ */
+export async function configResultFilters(): Promise<
+   Record<string, string[]>
+> {
+   return resultFiltersFromConfig(await fetchStatsConfig());
 }

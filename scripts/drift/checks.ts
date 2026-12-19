@@ -666,6 +666,133 @@ const statsApi: DriftCheck[] = [
             ...PAGE,
          }),
    },
+   // gameDate ranges: per-game rows only (isGame), lower bound a bare date,
+   // upper bound a date plus exactly ` 23:59:59`, gameTypeId still
+   // required, no season. The library doesn't rewrite dates; the caller
+   // writes them this way (docs/STATS_API_QUIRKS.md).
+   {
+      name: 'stats.skaters.getStats (gameDate range)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: `gameDate<="2025-01-31 23:59:59" and gameDate>="2025-01-01" and gameTypeId=${REG}`,
+            isGame: true,
+            ...PAGE,
+         }),
+   },
+   // Value quoting: the endpoints want string columns and flag columns
+   // quoted (positionCode="C", isRookie="1"); the library adds the quotes.
+   {
+      name: 'stats.skaters.getStatsWithFilters (quoted values)',
+      run: () =>
+         stats.skaters.getStatsWithFilters(
+            'summary',
+            { ...FILTERS, positionCode: 'C', isRookie: 1 },
+            {},
+            PAGE,
+         ),
+   },
+   // A fractional bound on a whole-number column is rejected as sent; the
+   // library rewrites `>=20.5` to `>=21`.
+   {
+      name: 'stats.goalies.getStats (fact filter, fractional bound)',
+      run: () =>
+         stats.goalies.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            factCayenneExp: 'gamesPlayed>=20.5',
+            ...PAGE,
+         }),
+   },
+   // isGame with isAggregate: accepted through the library as of
+   // December 2026. A raw request with both set was rejected
+   // ("Unsupported request (PARAM)"), so the library's request shape
+   // matters here.
+   {
+      name: 'stats.skaters.getStats (per game, aggregate)',
+      run: () =>
+         stats.skaters.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            isGame: true,
+            isAggregate: true,
+            ...PAGE,
+         }),
+   },
+   // Semantics, not shape: the library rewrites strict bounds
+   // (`gamesPlayed>20` to `>=21`, `savePct>0.9` to `>=0.900000001`, `<`
+   // likewise), so the totals the endpoint returns must match a local
+   // strict comparison over every goalie row. The baseline only compares
+   // shapes, so a disagreement is reported as a failure here.
+   {
+      name: 'stats.goalies.getStats (fact bounds select the right rows)',
+      run: async () => {
+         // 103 goalies in 2024-25: two pages of up to 100
+         const pages = [];
+         for (const start of [0, 100]) {
+            const page = await stats.goalies.getStats('summary', {
+               cayenneExp: STATS_SEASON,
+               limit: 100,
+               start,
+            });
+            if (!page.success) return page;
+            pages.push(page.data);
+         }
+         const rows = pages.flatMap((page) => page.data);
+         const total = pages[0]?.total ?? 0;
+         if (rows.length !== total) {
+            return {
+               success: false,
+               error: new NHLError(
+                  `fetched ${rows.length} of ${total} goalies`,
+                  ErrorCategory.API_ERROR,
+               ),
+            };
+         }
+         const local = {
+            gamesPlayedOver20: rows.filter((r) => (r.gamesPlayed ?? 0) > 20)
+               .length,
+            savePctOver900: rows.filter((r) => (r.savePct ?? 0) > 0.9)
+               .length,
+            gamesPlayedUnder20: rows.filter(
+               (r) => (r.gamesPlayed ?? 0) < 20,
+            ).length,
+            savePctUnder900: rows.filter((r) => (r.savePct ?? 1) < 0.9)
+               .length,
+         };
+         const queries = {
+            gamesPlayedOver20: 'gamesPlayed>20',
+            savePctOver900: 'savePct>0.9',
+            gamesPlayedUnder20: 'gamesPlayed<20',
+            savePctUnder900: 'savePct<0.9',
+         } as const;
+         const remote: Record<string, number> = {};
+         for (const [key, factCayenneExp] of Object.entries(queries)) {
+            const res = await stats.goalies.getStats('summary', {
+               cayenneExp: STATS_SEASON,
+               factCayenneExp,
+               limit: 1,
+            });
+            if (!res.success) return res;
+            remote[key] = res.data.total;
+         }
+         const mismatches = Object.entries(local).filter(
+            ([key, count]) => remote[key] !== count,
+         );
+         if (mismatches.length > 0) {
+            return {
+               success: false,
+               error: new NHLError(
+                  `fact bounds select different rows than a local filter: ${mismatches
+                     .map(
+                        ([key, count]) =>
+                           `${key} local ${count} vs API ${remote[key]}`,
+                     )
+                     .join(', ')}`,
+                  ErrorCategory.API_ERROR,
+               ),
+            };
+         }
+         return { success: true, data: { agree: true, ...local } };
+      },
+   },
    {
       name: 'stats.teams.getStats (aggregate)',
       run: () =>
