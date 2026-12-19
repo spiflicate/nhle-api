@@ -268,3 +268,32 @@ export async function configReports(): Promise<
    }
    return out;
 }
+
+/**
+ * The `resultFilters` (columns `factCayenneExp` filters on) of every
+ * report `/config` lists, keyed `{skater|goalie|team}/{report}`
+ */
+export async function configResultFilters(): Promise<
+   Record<string, string[]>
+> {
+   const config = JSON.parse(
+      await text('https://api.nhle.com/stats/rest/en/config'),
+   ) as Record<
+      string,
+      | Record<string, Record<string, { resultFilters?: string[] }>>
+      | undefined
+   >;
+   const out: Record<string, string[]> = {};
+   for (const [entity, key] of Object.entries(CONFIG_KEYS)) {
+      const reports = config[key];
+      if (!reports) throw new Error(`/config has no ${key}`);
+      for (const [report, modes] of Object.entries(reports)) {
+         const fields = new Set<string>();
+         for (const mode of Object.values(modes)) {
+            for (const field of mode.resultFilters ?? []) fields.add(field);
+         }
+         out[`${entity}/${report}`] = [...fields].sort();
+      }
+   }
+   return out;
+}

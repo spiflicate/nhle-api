@@ -3,7 +3,9 @@
  * data. Stable ids point at a finished season, game and draft, so their
  * shapes should only change when the NHL APIs do.
  */
+import { reportParams } from '#/api/edge-stats/query.ts';
 import { adv, gc, reports, stats, video } from '#/api/index.ts';
+import { edgeStatsClient } from '#/client/index.ts';
 import type { APIResult } from '#/client/types.ts';
 import { ErrorCategory, NHLError } from '#/errors/index.ts';
 
@@ -656,6 +658,15 @@ const statsApi: DriftCheck[] = [
          }),
    },
    {
+      name: 'stats.goalies.getStats (fact filter, strict bounds)',
+      run: () =>
+         stats.goalies.getStats('summary', {
+            cayenneExp: STATS_SEASON,
+            factCayenneExp: 'gamesPlayed>20 and savePct>0.9',
+            ...PAGE,
+         }),
+   },
+   {
       name: 'stats.teams.getStats (aggregate)',
       run: () =>
          stats.teams.getStats('summary', {
@@ -673,6 +684,20 @@ const statsApi: DriftCheck[] = [
          stats.skaters.getStats('summary', {
             cayenneExp: STATS_SEASON,
             limit: -1,
+         }),
+      expectError: 'ClientError',
+   },
+   {
+      // Sent raw: the library rewrites `>`. When this starts passing, the
+      // column-type table can be revisited (docs/STATS_API_QUIRKS.md)
+      name: 'stats report factCayenneExp > (rejected)',
+      run: () =>
+         edgeStatsClient.get('en/goalie/summary', {
+            ...reportParams(
+               { cayenneExp: STATS_SEASON, ...PAGE },
+               'goalie',
+            ),
+            factCayenneExp: 'gamesPlayed>20',
          }),
       expectError: 'ClientError',
    },

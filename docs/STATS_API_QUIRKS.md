@@ -84,11 +84,50 @@ Filters on the aggregated stats (e.g. goalies with at least 21 games).
 
 | Quirk | Rule | Library |
 |---|---|---|
-| Only `>=`, `<=` and `=`: `gamesPlayed>20` is rejected, `gamesPlayed>=21` works | `FACT_FILTER` | Caller |
+| Only `>=`, `<=` and `=`: `gamesPlayed>20` is rejected | `FACT_FILTER` | Rewrites `>`/`<` for typed columns (see below) |
+| A fractional bound on a whole-number column is truncated, not compared: `gamesPlayed>=20.5` acts as `>=20`, `<=20.9` as `<=20`, `=20.5` as `=20`. No error, just the wrong rows | — | Rewrites `>=`/`<=` (see below); `=` is left as written |
+| Decimal columns are compared at the precision the report prints them with: `timeOnIcePerGame=1132.57317` matches in skater `timeonice` (5 decimals) but not in `summary` (4) | — | — |
+| Whether a column holds whole numbers or decimals depends on the report, not the field: `timeOnIcePerGame` is a decimal in skater `summary`, `timeonice` and `realtime`, a whole number in `penalties` and `faceoffpercentages` | — | Looks types up per report |
 | No spaces around operators | `FACT_FILTER` | Rewrites |
-| Only numeric stat columns of the report (`points`, `evPoints`, `timeOnIcePerGame`, `shootingPct`, …); `playerId` and string columns such as `positionCode` are rejected | `FACT_FILTER` | Caller |
+| Only numeric stat columns of the report (`/config`'s `resultFilters`); `playerId` and string columns such as `positionCode` are rejected, and so are columns of other reports (`timeOnIcePerGame` on goalie `summary`) | `FACT_FILTER` | Caller |
+| Exponents are rejected (`1e1`); negative and long decimal bounds work | `FACT_FILTER` | — |
 | Condition order doesn't matter here (unlike `cayenneExp`) | — | Rewrites into field order anyway |
 | An empty `factCayenneExp=` is accepted | — | Not sent when not given |
+
+### How the library rewrites bounds
+
+With each report column's type, `canonicalFactCayenneExp` (`src/api/edge-stats/query.ts`) turns every bound into a `>=`/`<=` that selects exactly the rows asked for:
+
+| Column | Written | Sent |
+|---|---|---|
+| whole number | `gamesPlayed>20` | `gamesPlayed>=21` |
+| whole number | `gamesPlayed<20` | `gamesPlayed<=19` |
+| whole number | `gamesPlayed>=20.5` | `gamesPlayed>=21` |
+| whole number | `gamesPlayed<=20.5` | `gamesPlayed<=20` |
+| decimal | `shootingPct>0.15` | `shootingPct>=0.150000001` |
+| decimal | `shootingPct<0.15` | `shootingPct<=0.149999999` |
+
+The decimal step is 10<sup>-p</sup>, where p is the larger of the bound's own decimal places and the most decimal places any column holds plus 3 (6 + 3 = 9 when generated). Both the stored values and the bound are multiples of the step, so no value lies strictly between `x` and `x + step`, and `>= x + step` is the same as `> x`. The arithmetic is done on the decimal string, so no floating-point error creeps in. Columns without a known type are sent as written, so the worst case is the endpoint's own `FACT_FILTER` error, never different rows.
+
+Checked against the live API on 2026-12-18: for 16 bounds (whole-number, decimal and negative, fractional bounds, and `timeOnIcePerGame` in both `summary` and `penalties`), the `total` of the rewritten request equalled the count of rows matching the strict bound in the full, unfiltered report.
+
+### Column types
+
+`/config` gives no types. `bun scripts/stats-field-types.ts` reads them from live rows and writes `src/api/edge-stats/field-types.ts`: decimal columns always print a decimal point, even for whole values (`1290.0000`), and whole-number columns never do. When generated: 924 typed columns in 50 reports, 516 field names, 3 per-report exceptions, and 2 columns with no data to type them from (`skater/shottype` `shootingPctCradle`, `team/shootout` `ties`). No naming rule predicts the type (`satRelative` and `timeOnIcePerShift` are decimals; `penaltySecondsPerGame` is whole), hence the table.
+
+The weekly discovery check (`bun run discover`) lists `resultFilters` the table doesn't have, which is the cue to regenerate it.
+
+### Why the column-type table exists, and when to remove it
+
+The table is a workaround, kept deliberately for now (decided 2026-12-18) and meant to be revisited.
+
+- **Why:** since the December 2026 change the endpoints reject `>`/`<` in `factCayenneExp` and truncate fractional bounds on whole-number columns. Rewriting a strict bound exactly needs each column's type, `/config` doesn't give types, and the type can differ between reports for the same field. Without the table, callers must write `>=21` for `>20` and know which columns are whole numbers.
+- **Cost:** a generated file of about 1,600 lines that ships in the package, and has to be regenerated when `/config` gains or changes columns. If a column were misread as whole-number while holding fractional values, a rewritten bound would select the wrong rows without an error. (Misreading whole-valued data is harmless: rewriting `>20` as `>=21` is exact when every value is whole.)
+- **Revisit when:**
+  - the drift check `stats report factCayenneExp > (rejected)` starts failing: the endpoints accept a raw `>` again, so the rewrite (and probably the table) can go;
+  - the endpoints stop truncating fractional bounds, or publish column types;
+  - the discovery issue keeps listing untyped columns, i.e. the upkeep becomes a burden.
+- **To remove:** delete `src/api/edge-stats/field-types.ts` and `scripts/stats-field-types.ts`, make `canonicalFactCayenneExp` in `src/api/edge-stats/query.ts` stop calling `factCondition` (keep the space and order normalisation), drop the `factField` finding from `scripts/check-discover.ts`, and update this doc, the README and the changelog.
 
 ## `sort`
 

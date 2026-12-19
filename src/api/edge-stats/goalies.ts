@@ -75,7 +75,7 @@ export async function getStats(
    const path = resolvePath(p.goalie.report, { lang, report });
    return edgeStatsClient.get<PaginatedData<GoalieStats>>(
       path,
-      reportParams(params, 'goalie'),
+      reportParams(params, 'goalie', report),
    );
 }
 

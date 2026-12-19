@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test';
+import { statFieldType } from '#/api/edge-stats/field-types.ts';
 import {
    canonicalCayenneExp,
+   canonicalFactCayenneExp,
    reportParams,
    reportSort,
 } from '#/api/edge-stats/query.ts';
@@ -92,6 +94,105 @@ describe('canonicalCayenneExp values', () => {
    });
 });
 
+describe('canonicalFactCayenneExp', () => {
+   test('the column types it relies on', () => {
+      expect(statFieldType('goalie/summary', 'gamesPlayed')).toBe(
+         'integer',
+      );
+      expect(statFieldType('skater/summary', 'shootingPct')).toBe(
+         'decimal',
+      );
+      expect(statFieldType('skater/summary', 'timeOnIcePerGame')).toBe(
+         'decimal',
+      );
+      expect(statFieldType('skater/penalties', 'timeOnIcePerGame')).toBe(
+         'integer',
+      );
+      expect(statFieldType('skater/summary', 'notAColumn')).toBeUndefined();
+   });
+
+   test('turns > and < on whole-number columns into >= and <=', () => {
+      expect(
+         canonicalFactCayenneExp('gamesPlayed>20', 'goalie/summary'),
+      ).toBe('gamesPlayed>=21');
+      expect(
+         canonicalFactCayenneExp('gamesPlayed<20', 'goalie/summary'),
+      ).toBe('gamesPlayed<=19');
+   });
+
+   test('rounds fractional bounds on whole-number columns inward', () => {
+      expect(
+         canonicalFactCayenneExp('gamesPlayed>=20.5', 'goalie/summary'),
+      ).toBe('gamesPlayed>=21');
+      expect(
+         canonicalFactCayenneExp('gamesPlayed<=20.5', 'goalie/summary'),
+      ).toBe('gamesPlayed<=20');
+      expect(
+         canonicalFactCayenneExp('gamesPlayed>20.5', 'goalie/summary'),
+      ).toBe('gamesPlayed>=21');
+      expect(
+         canonicalFactCayenneExp('gamesPlayed<20.5', 'goalie/summary'),
+      ).toBe('gamesPlayed<=20');
+   });
+
+   test('handles negative bounds on whole-number columns', () => {
+      expect(
+         canonicalFactCayenneExp('plusMinus>-2.5', 'skater/summary'),
+      ).toBe('plusMinus>=-2');
+      expect(
+         canonicalFactCayenneExp('plusMinus<-2.5', 'skater/summary'),
+      ).toBe('plusMinus<=-3');
+   });
+
+   test('steps past a decimal bound by less than any stored value', () => {
+      expect(
+         canonicalFactCayenneExp('shootingPct>0.15', 'skater/summary'),
+      ).toBe('shootingPct>=0.150000001');
+      expect(
+         canonicalFactCayenneExp('shootingPct<0.15', 'skater/summary'),
+      ).toBe('shootingPct<=0.149999999');
+      expect(
+         canonicalFactCayenneExp('satRelative>-0.05', 'skater/percentages'),
+      ).toBe('satRelative>=-0.049999999');
+   });
+
+   test('uses the column type of the report', () => {
+      expect(
+         canonicalFactCayenneExp('timeOnIcePerGame>1200', 'skater/summary'),
+      ).toBe('timeOnIcePerGame>=1200.000000001');
+      expect(
+         canonicalFactCayenneExp(
+            'timeOnIcePerGame>1200',
+            'skater/penalties',
+         ),
+      ).toBe('timeOnIcePerGame>=1201');
+   });
+
+   test('leaves decimal >= and <= alone', () => {
+      expect(
+         canonicalFactCayenneExp('shootingPct>=0.15', 'skater/summary'),
+      ).toBe('shootingPct>=0.15');
+   });
+
+   test('leaves untyped columns and unknown reports alone', () => {
+      expect(canonicalFactCayenneExp('mystery>3', 'skater/summary')).toBe(
+         'mystery>3',
+      );
+      expect(canonicalFactCayenneExp('gamesPlayed>3')).toBe(
+         'gamesPlayed>3',
+      );
+   });
+
+   test('drops spaces and joins several conditions', () => {
+      expect(
+         canonicalFactCayenneExp(
+            'points > 49 and gamesPlayed >= 20',
+            'skater/summary',
+         ),
+      ).toBe('gamesPlayed>=20 and points>=50');
+   });
+});
+
 describe('reportSort', () => {
    test('turns a field and direction into a JSON sort with the id', () => {
       expect(JSON.parse(reportSort('points', 'desc', 'playerId'))).toEqual([
@@ -168,6 +269,16 @@ describe('reportParams', () => {
       const query = reportParams({ limit: -1, start: 50 }, 'skater');
       expect(query.limit).toBe(-1);
       expect(query.start).toBe(50);
+   });
+
+   test('rewrites factCayenneExp for the report', () => {
+      expect(
+         reportParams(
+            { factCayenneExp: 'gamesPlayed>20' },
+            'goalie',
+            'summary',
+         ).factCayenneExp,
+      ).toBe('gamesPlayed>=21');
    });
 
    test('drops spaces in factCayenneExp', () => {

@@ -114,7 +114,7 @@ export async function getStats(
    const path = resolvePath(p.skater.report, { lang, report });
    return edgeStatsClient.get<PaginatedData<SkaterStats>>(
       path,
-      reportParams(params, 'skater'),
+      reportParams(params, 'skater', report),
    );
 }
 

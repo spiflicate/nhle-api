@@ -22,7 +22,8 @@
  * - Values must match their field's type: numbers unquoted, strings quoted
  *   (`isRookie="1"`) (VALUE).
  * - `factCayenneExp` (stat thresholds) takes `=`, `<=` and `>=` without
- *   spaces; `<` and `>` are rejected (FACT_FILTER).
+ *   spaces; `<` and `>` are rejected (FACT_FILTER). A fractional bound on a
+ *   whole-number column is truncated (`gamesPlayed>=20.5` acts as `>=20`).
  *
  * `reportParams` rewrites the caller's parameters into that shape where it
  * can, so `seasonId=20242025 and gameTypeId=2` and `sort: 'points'` keep
@@ -30,6 +31,7 @@
  * one gives and whether the library handles it.
  */
 import { buildCayenneExp } from '#/utils/cayenne-query-builder.ts';
+import { MAX_STAT_DECIMALS, statFieldType } from './field-types.ts';
 import type {
    StatsFilters,
    StatsPagination,
@@ -201,6 +203,108 @@ export function canonicalCayenneExp(exp: string): string {
    });
 }
 
+/** Parse a decimal string into an integer scaled by 10^places */
+function scaled(value: string, places: number): bigint {
+   const negative = value.startsWith('-');
+   const [whole = '', fraction = ''] = value.replace('-', '').split('.');
+   const digits = BigInt(`${whole || '0'}${fraction.padEnd(places, '0')}`);
+   return negative ? -digits : digits;
+}
+
+/** Format an integer scaled by 10^places as a decimal string */
+function unscaled(value: bigint, places: number): string {
+   const sign = value < 0n ? '-' : '';
+   const digits = (value < 0n ? -value : value)
+      .toString()
+      .padStart(places + 1, '0');
+   const whole = digits.slice(0, digits.length - places);
+   const fraction = digits.slice(digits.length - places).replace(/0+$/, '');
+   return `${sign}${whole}${fraction ? `.${fraction}` : ''}`;
+}
+
+function decimalPlaces(value: string): number {
+   return value.split('.')[1]?.length ?? 0;
+}
+
+/** Round a decimal string down (-1) or up (+1) to a whole number */
+function toWhole(value: string, direction: -1 | 1): bigint {
+   const places = decimalPlaces(value);
+   const n = scaled(value, places);
+   const unit = 10n ** BigInt(places);
+   let whole = n / unit; // truncates toward zero
+   if (whole * unit !== n) {
+      if (direction === 1 && n > 0n) whole += 1n;
+      if (direction === -1 && n < 0n) whole -= 1n;
+   }
+   return whole;
+}
+
+/**
+ * Rewrite one `factCayenneExp` condition so the endpoint compares what
+ * was asked. The endpoints reject `>` and `<`, and truncate a fractional
+ * bound on a whole-number column (`gamesPlayed>=20.5` acts as `>=20`):
+ *
+ * - whole-number column: `>x` → `>=floor(x)+1`, `<x` → `<=ceil(x)-1`,
+ *   `>=x` → `>=ceil(x)`, `<=x` → `<=floor(x)`
+ * - decimal column: `>x` → `>=x+step`, `<x` → `<=x-step`, with `step`
+ *   finer than any stored value, so no value falls between the two
+ *
+ * Columns without a known type are left as written.
+ *
+ * This and field-types.ts are a workaround meant to be revisited if the
+ * API accepts `>`/`<` again; see "Why the column-type table exists, and
+ * when to remove it" in docs/STATS_API_QUIRKS.md.
+ */
+function factCondition(
+   c: Condition,
+   report: string | undefined,
+): Condition {
+   if (!report || !NUMBER.test(c.value)) return c;
+   const type = statFieldType(report, c.field);
+   const { field, operator, value } = c;
+   if (type === 'integer') {
+      if (operator === '>' || operator === '>=') {
+         const bound =
+            operator === '>' ? toWhole(value, -1) + 1n : toWhole(value, 1);
+         return { field, operator: '>=', value: bound.toString() };
+      }
+      if (operator === '<' || operator === '<=') {
+         const bound =
+            operator === '<' ? toWhole(value, 1) - 1n : toWhole(value, -1);
+         return { field, operator: '<=', value: bound.toString() };
+      }
+   }
+   if (type === 'decimal' && (operator === '>' || operator === '<')) {
+      const places = Math.max(MAX_STAT_DECIMALS + 3, decimalPlaces(value));
+      const step = operator === '>' ? 1n : -1n;
+      return {
+         field,
+         operator: `${operator}=`,
+         value: unscaled(scaled(value, places) + step, places),
+      };
+   }
+   return c;
+}
+
+/**
+ * Rewrite a `factCayenneExp` for a report: spaces around operators go,
+ * and `>`, `<` and fractional bounds on whole-number columns are turned
+ * into the `>=`/`<=` bounds that select the same rows (see
+ * `factCondition`), using the column types in field-types.ts.
+ *
+ * @param report - `{skater|goalie|team}/{report}`, e.g. `'skater/summary'`
+ *
+ * @example
+ * canonicalFactCayenneExp('gamesPlayed>20', 'goalie/summary')
+ * // 'gamesPlayed>=21'
+ */
+export function canonicalFactCayenneExp(
+   exp: string,
+   report?: string,
+): string {
+   return canonical(exp, (c) => [factCondition(c, report)]);
+}
+
 interface SortItem {
    property: string;
    direction: 'ASC' | 'DESC';
@@ -276,6 +380,7 @@ export function reportIdField(
 export function reportParams(
    params: StatsQueryParams = {},
    kind: ReportKind = 'skater',
+   report?: string,
 ): ReportQuery {
    const {
       cayenneExp,
@@ -293,7 +398,12 @@ export function reportParams(
       ...rest,
       ...(factCayenneExp === undefined
          ? {}
-         : { factCayenneExp: canonicalCayenneExp(factCayenneExp) }),
+         : {
+              factCayenneExp: canonicalFactCayenneExp(
+                 factCayenneExp,
+                 report === undefined ? undefined : `${kind}/${report}`,
+              ),
+           }),
       cayenneExp: canonicalCayenneExp(cayenneExp ?? ''),
       isAggregate: aggregate,
       isGame: isGame ?? false,

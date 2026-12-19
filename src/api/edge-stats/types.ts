@@ -460,7 +460,11 @@ export interface StatsQueryParams extends Record<string, unknown> {
    /** Exclude certain fields (not on reports) */
    exclude?: string;
 
-   /** Cayenne expression applied to the underlying facts (e.g. gamesPlayed>=10) */
+   /**
+    * Stat thresholds on the report's rows (e.g. `gamesPlayed>20`). Reports
+    * rewrite `>`, `<` and fractional bounds on whole-number columns into
+    * the `>=`/`<=` bounds the endpoints accept, by each column's type
+    */
    factCayenneExp?: string;
 
    /** Aggregate rows across seasons and teams (default false) */

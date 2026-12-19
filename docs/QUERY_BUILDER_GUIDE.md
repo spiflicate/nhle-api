@@ -35,8 +35,8 @@ create the builder for you.
 Since December 2026 the report endpoints (`getStats*`) accept only plain
 `and`-joined conditions with a season (or `gameDate` range): `or`, groups,
 `in` and `like` are rejected with `Unsupported request (OPERATOR)`, stat
-thresholds such as `gamesPlayed>=10` belong in `factCayenneExp` (which
-accepts `>=`, `<=` and `=`, not `>` or `<`), and
+thresholds such as `gamesPlayed>10` belong in `factCayenneExp` (the report
+functions rewrite `>` and `<` there, which the endpoints reject), and
 `playerId`, `gameId` and `teamId` filters are rejected. The report functions
 reorder the conditions and turn `seasonId=X` into the range the endpoints
 require. The rest of this guide still applies to other Stats API endpoints
