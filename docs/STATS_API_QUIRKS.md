@@ -96,6 +96,7 @@ Filters on the aggregated stats (e.g. goalies with at least 21 games).
 | Only numeric stat columns of the report (`/config`'s `resultFilters`); `playerId` and string columns such as `positionCode` are rejected, and so are columns of other reports (`timeOnIcePerGame` on goalie `summary`) | `FACT_FILTER` | Caller |
 | Exponents are rejected (`1e1`); negative and long decimal bounds work | `FACT_FILTER` | — |
 | Condition order doesn't matter here (unlike `cayenneExp`) | — | Rewrites into field order anyway |
+| A row whose column is empty (`null`) never matches, whatever the bound: `faceoffWinPct>=0` leaves out the 365 skaters (of 920, 2024-25) with no faceoffs. Empty is not 0 (`faceoffWinPct=0` matches the 43 players at exactly 0%) | — | — |
 | An empty `factCayenneExp=` is accepted | — | Not sent when not given |
 
 ### How the library rewrites bounds
