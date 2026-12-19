@@ -746,16 +746,21 @@ const statsApi: DriftCheck[] = [
                ),
             };
          }
+         // An empty (null) value never matches a fact filter, whatever the
+         // bound, so it isn't counted here either: it is not 0.
+         const count = (
+            field: 'gamesPlayed' | 'savePct',
+            test: (value: number) => boolean,
+         ): number =>
+            rows.filter((r) => {
+               const value = r[field];
+               return typeof value === 'number' && test(value);
+            }).length;
          const local = {
-            gamesPlayedOver20: rows.filter((r) => (r.gamesPlayed ?? 0) > 20)
-               .length,
-            savePctOver900: rows.filter((r) => (r.savePct ?? 0) > 0.9)
-               .length,
-            gamesPlayedUnder20: rows.filter(
-               (r) => (r.gamesPlayed ?? 0) < 20,
-            ).length,
-            savePctUnder900: rows.filter((r) => (r.savePct ?? 1) < 0.9)
-               .length,
+            gamesPlayedOver20: count('gamesPlayed', (v) => v > 20),
+            savePctOver900: count('savePct', (v) => v > 0.9),
+            gamesPlayedUnder20: count('gamesPlayed', (v) => v < 20),
+            savePctUnder900: count('savePct', (v) => v < 0.9),
          };
          const queries = {
             gamesPlayedOver20: 'gamesPlayed>20',

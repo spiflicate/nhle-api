@@ -150,6 +150,7 @@ The table is a workaround, kept deliberately for now (decided 2026-12-18) and me
 | A property listed twice is rejected | `SORT` | Rewrites (drops repeats) |
 | Unknown properties are rejected | `SORT` | Caller |
 | Player name columns are rejected (`skaterFullName`, `goalieFullName`, `lastName`), even though `/config` lists `skaterFullName` and `goalieFullName` as the `bios` reports' sort keys. Team `teamFullName` works | `SORT` | Caller |
+| Empty (`null`) values sort below every value, 0 included: first with `ASC`, last with `DESC`. `faceoffWinPct` `ASC` (2024-25 skaters) starts with the 365 players who took no faceoffs, then the 43 at exactly 0% | — | Caller |
 | Any other column of the report works, whatever `/config`'s `sortKeys` say: stats (`shots`, `plusMinus`, `savePct`), strings (`teamAbbrevs`, `positionCode`, `nationalityCode`), `seasonId`, bio columns (`birthDate`, `height`, `draftOverall`), and on per-game rows `gameId`, `gameDate`, `opponentTeamAbbrev` | — | — |
 
 ## Paging
@@ -160,6 +161,18 @@ The table is a workaround, kept deliberately for now (decided 2026-12-18) and me
 | `start` must be a multiple of `limit` (`start=50&limit=50` works, `start=10&limit=50` doesn't) | `PAGINATION` | Caller; defaults to 0 |
 | At most 10,000 rows can be read. When more match, `total` is exactly `10000` (not the real count) and pages from `start=10000` on are empty. Narrow the query (one season, a `gameDate` range, a franchise or position) until `total` is under 10,000 | — | Caller |
 | Below that cap, `total` is the real count, so `ceil(total / limit)` pages | — | — |
+
+## Empty values
+
+Report columns can be `null`: a percentage with nothing to divide by (`faceoffWinPct` for a player who took no faceoffs, `savePct`, `powerPlayPct`), a stat not tracked in the season (`timeOnIcePerGame` before 1997-98, `otLosses` and `ties` by era), and some bio columns (`shootsCatches`). The endpoints keep `null` apart from 0 everywhere, so don't substitute 0 when filtering, sorting or summing rows yourself.
+
+| Where | Behaviour (checked 2026-12-18) |
+|---|---|
+| `factCayenneExp` | A `null` never matches, whatever the bound (see [`factCayenneExp`](#factcayenneexp)) |
+| `sort` | `null` sorts below every value (see [`sort`](#sort)) |
+| `isAggregate=true` | A total across seasons is `null` if any included season is `null`: a skater's `timeOnIcePerGame` over 1996-97 to 1998-99 is `null`, though two of the three seasons have it. Over 1997-98 to 1998-99 it is the games-weighted average of the seasons (899.4411 over 68 games and 1067.4 over 60 give 978.1718) |
+
+Seen `null` in the `summary` reports (2024-25 regular season and playoffs, 2003-04, 1980-81; season, per-game and aggregate rows): skater `faceoffWinPct`, `shootingPct`, `shootsCatches`, `timeOnIcePerGame`; goalie `otLosses`, `savePct`, `ties`; team `faceoffWinPct`, `otLosses`, `penaltyKillNetPct`, `penaltyKillPct`, `powerPlayNetPct`, `powerPlayPct`, `ties`. The row types mark these `| null`; other reports' columns are typed `unknown` and can be `null` too.
 
 ## Other endpoints
 

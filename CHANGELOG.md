@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `SkaterStats.shootsCatches` and `SkaterStats.timeOnIcePerGame` are typed `| null`: the endpoints return `null` for them (time on ice before 1997-98, and totals across seasons that include such a season). Code that does arithmetic on them needs a null check.
 - Report requests always send `isAggregate`, `isGame`, `start`, `limit` and a JSON `sort`: a season filter becomes a `seasonId<=`/`seasonId>=` range, conditions are sorted by field name, `sort`/`dir` become `[{"property":...,"direction":"DESC"},...]` ending in the row id (`playerId`, `teamId`, or `franchiseId` for aggregated team reports), and `dir` is no longer sent. Fixes every `getStats*` call failing with `ClientError: Unsupported request (SEASON)` (#68)
 - The skater `bios` report no longer returns `currentTeamName`
 - `getStats` on skaters, goalies and teams returns a `ValidationError` without making a request for a `factCayenneExp` `=` with a fractional value on a whole-number column (`gamesPlayed=20.5`). The endpoints truncate such a value to `=20` and return the wrong rows with no error. Whole values (`gamesPlayed=20`, `20.0`) and decimal or untyped columns are unaffected. See docs/STATS_API_QUIRKS.md

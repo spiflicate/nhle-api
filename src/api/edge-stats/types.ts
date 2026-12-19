@@ -134,7 +134,8 @@ export interface SkaterStats {
    seasonId?: number;
    teamAbbrevs?: string;
    positionCode?: string;
-   shootsCatches?: string;
+   /** null for some players */
+   shootsCatches?: string | null;
    gamesPlayed?: number;
    goals?: number;
    assists?: number;
@@ -153,7 +154,11 @@ export interface SkaterStats {
    shots?: number;
    shootingPct?: number | null;
    faceoffWinPct?: number | null;
-   timeOnIcePerGame?: number;
+   /**
+    * Seconds. null before time on ice was tracked (1997-98), and in a
+    * total across seasons (`isAggregate`) that includes such a season
+    */
+   timeOnIcePerGame?: number | null;
    [key: string]: unknown;
 }
 
