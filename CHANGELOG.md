@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-18
+
 ### Migration
 
 - Stats report functions (`stats.{skaters,goalies,teams}.getStats*`): since December 2026 the NHL rejects report requests that aren't shaped like nhl.com's own (#68). The library now rewrites `cayenneExp`, `sort` and paging into that shape, but some requests can no longer be made:
