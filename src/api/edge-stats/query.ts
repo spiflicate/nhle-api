@@ -19,6 +19,8 @@
  * - `limit` must be 1-100 and `start` a multiple of it (PAGINATION).
  * - `playerId`, `gameId` and `teamId` filters are rejected
  *   (GAME_OR_PLAYER_ID, TEAM); filter teams by `franchiseId`.
+ * - Values must match their field's type: numbers unquoted, strings quoted
+ *   (`isRookie="1"`) (VALUE).
  * - `factCayenneExp` (stat thresholds) takes `=`, `<=` and `>=` without
  *   spaces; `<` and `>` are rejected (FACT_FILTER).
  *
@@ -54,11 +56,37 @@ export interface ReportQuery extends Record<string, unknown> {
 interface Condition {
    field: string;
    operator: string;
-   /** The condition as sent */
-   text: string;
+   /** The value as sent; empty for conditions kept as written */
+   value: string;
+   /** The whole condition, for ones that couldn't be parsed (`in`, `like`) */
+   raw?: string;
 }
 
 const CONDITION = /^([A-Za-z_][\w.]*)\s*(<=|>=|!=|=|<|>)\s*(.+)$/;
+const NUMBER = /^-?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+/**
+ * Value types of the `cayenneExp` filter fields the report endpoints
+ * accept (docs/STATS_API_QUIRKS.md). Values must match: numbers unquoted,
+ * strings double-quoted, or the request fails with VALUE. `isRookie` is a
+ * string field (`"1"`) even though its values look like numbers.
+ */
+const FILTER_FIELD_TYPES: Readonly<Record<string, 'number' | 'string'>> = {
+   birthStateProvinceCode: 'string',
+   decision: 'string',
+   draftRound: 'number',
+   draftYear: 'number',
+   franchiseId: 'number',
+   gameDate: 'string',
+   gameTypeId: 'number',
+   homeRoad: 'string',
+   isRookie: 'string',
+   nationalityCode: 'string',
+   opponentFranchiseId: 'number',
+   positionCode: 'string',
+   seasonId: 'number',
+   shootsCatches: 'string',
+};
 
 /** Split on ` and ` outside quoted values */
 function splitAnd(exp: string): string[] {
@@ -89,14 +117,10 @@ function parseCondition(part: string): Condition {
    if (!match) {
       // e.g. `in` or `like`: keep the text, order by its leading field
       const field = /^[\w.]+/.exec(part)?.[0] ?? part;
-      return { field, operator: '', text: part };
+      return { field, operator: '', value: '', raw: part };
    }
    const [, field = '', operator = '', value = ''] = match;
-   return {
-      field,
-      operator,
-      text: `${field}${operator}${doubleQuoted(value.trim())}`,
-   };
+   return { field, operator, value: doubleQuoted(value.trim()) };
 }
 
 /** The endpoints only accept double-quoted strings (`'C'` is rejected) */
@@ -105,16 +129,57 @@ function doubleQuoted(value: string): string {
    return single ? `"${single[1]}"` : value;
 }
 
+/** Quote or unquote a filter value to the type its field needs */
+function typedValue(field: string, value: string): string {
+   const quoted = /^"([^"]*)"$/.exec(value);
+   const type = FILTER_FIELD_TYPES[field];
+   if (type === 'number' && quoted && NUMBER.test(quoted[1] ?? '')) {
+      return quoted[1] ?? value;
+   }
+   if (!quoted && (type === 'string' || !NUMBER.test(value))) {
+      return `"${value}"`;
+   }
+   return value;
+}
+
+function text(c: Condition): string {
+   return c.raw ?? `${c.field}${c.operator}${c.value}`;
+}
+
 function compare(a: string, b: string): number {
    if (a < b) return -1;
    return a > b ? 1 : 0;
 }
 
+/** Parse, rewrite, sort and join an `and`-only expression */
+function canonical(
+   exp: string,
+   rewrite: (condition: Condition) => Condition[],
+): string {
+   const trimmed = exp.trim();
+   if (trimmed === '') return '';
+   if (/[()]/.test(trimmed) || /\sor\s/i.test(trimmed)) return trimmed;
+
+   const seen = new Set<string>();
+   return splitAnd(trimmed)
+      .map(parseCondition)
+      .flatMap((c) => (c.raw === undefined ? rewrite(c) : [c]))
+      .sort(
+         (a, b) =>
+            compare(a.field, b.field) || compare(a.operator, b.operator),
+      )
+      .map(text)
+      .filter((t) => !seen.has(t) && seen.add(t))
+      .join(' and ');
+}
+
 /**
  * Rewrite a cayenne expression into the canonical form the report
  * endpoints accept: `seasonId=X` becomes `seasonId<=X and seasonId>=X`,
- * spaces around operators go, and conditions are sorted by field name
- * with `<=` before `>=`.
+ * spaces around operators go, values get the quoting their field needs
+ * (`positionCode=C` → `positionCode="C"`, `isRookie=1` →
+ * `isRookie="1"`), and conditions are sorted by field name with `<=`
+ * before `>=`.
  *
  * Expressions with `or` or parentheses are returned unchanged; the
  * endpoints reject them anyway.
@@ -124,41 +189,16 @@ function compare(a: string, b: string): number {
  * // 'gameTypeId=2 and seasonId<=20242025 and seasonId>=20242025'
  */
 export function canonicalCayenneExp(exp: string): string {
-   const trimmed = exp.trim();
-   if (trimmed === '') return '';
-   if (/[()]/.test(trimmed) || /\sor\s/i.test(trimmed)) return trimmed;
-
-   const conditions: Condition[] = [];
-   for (const part of splitAnd(trimmed)) {
-      const condition = parseCondition(part);
-      if (condition.field === 'seasonId' && condition.operator === '=') {
-         const value = condition.text.slice('seasonId='.length);
-         conditions.push(
-            {
-               field: 'seasonId',
-               operator: '<=',
-               text: `seasonId<=${value}`,
-            },
-            {
-               field: 'seasonId',
-               operator: '>=',
-               text: `seasonId>=${value}`,
-            },
-         );
-      } else {
-         conditions.push(condition);
+   return canonical(exp, (c) => {
+      const value = typedValue(c.field, c.value);
+      if (c.field === 'seasonId' && c.operator === '=') {
+         return [
+            { field: c.field, operator: '<=', value },
+            { field: c.field, operator: '>=', value },
+         ];
       }
-   }
-
-   const seen = new Set<string>();
-   return conditions
-      .sort(
-         (a, b) =>
-            compare(a.field, b.field) || compare(a.operator, b.operator),
-      )
-      .filter(({ text }) => !seen.has(text) && seen.add(text))
-      .map(({ text }) => text)
-      .join(' and ');
+      return [{ ...c, value }];
+   });
 }
 
 interface SortItem {

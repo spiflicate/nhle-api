@@ -66,6 +66,32 @@ describe('canonicalCayenneExp', () => {
    });
 });
 
+describe('canonicalCayenneExp values', () => {
+   test('quotes string fields', () => {
+      expect(canonicalCayenneExp('positionCode=C and gameTypeId=2')).toBe(
+         'gameTypeId=2 and positionCode="C"',
+      );
+   });
+
+   test('quotes isRookie, a string field with numeric values', () => {
+      expect(canonicalCayenneExp('isRookie=1')).toBe('isRookie="1"');
+   });
+
+   test('unquotes numeric fields', () => {
+      expect(canonicalCayenneExp('franchiseId="5" and gameTypeId=2')).toBe(
+         'franchiseId=5 and gameTypeId=2',
+      );
+   });
+
+   test('quotes non-numeric values of unknown fields', () => {
+      expect(canonicalCayenneExp('someCode=ABC')).toBe('someCode="ABC"');
+   });
+
+   test('leaves numeric values of unknown fields alone', () => {
+      expect(canonicalCayenneExp('someId=12')).toBe('someId=12');
+   });
+});
+
 describe('reportSort', () => {
    test('turns a field and direction into a JSON sort with the id', () => {
       expect(JSON.parse(reportSort('points', 'desc', 'playerId'))).toEqual([

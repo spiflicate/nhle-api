@@ -34,6 +34,7 @@ All observations: live requests on 2026-12-18.
 | No spaces around operators: `gameTypeId = 2` is rejected | `GAME_TYPE`, `SEASON` (named after the field) | Rewrites |
 | `and` must be lower case; `AND` is rejected | `GAME_TYPE` | Rewrites |
 | Strings must be double-quoted: `positionCode="C"` works, `positionCode='C'` is rejected | `CANONICAL` | Rewrites single quotes when the value contains no quote |
+| Values must have their field's type: numbers unquoted (`franchiseId="5"` is rejected), strings quoted (`positionCode=C` is rejected). `isRookie` is a string field whose values look like numbers: only `isRookie="1"` / `"0"` work | `VALUE` | Rewrites for the fields in [Filter fields](#filter-fields) (`isRookie=1` → `isRookie="1"`); for other fields, quotes a non-numeric unquoted value |
 | `or`, parentheses, `in` and `!=` are rejected | `OPERATOR` | Caller (left unchanged) |
 | `playerId` and `gameId` filters are rejected, also with `isGame`/`isAggregate` | `GAME_OR_PLAYER_ID` | Caller |
 | `teamId` filters are rejected; use `franchiseId` | `TEAM` | Caller |
@@ -52,13 +53,16 @@ Tested on skater `summary` (and goalie `summary` for `decision`). All exact matc
 | `shootsCatches` | yes | `"L"` / `"R"` |
 | `draftYear`, `draftRound` | yes | numbers |
 | `homeRoad` | yes | `"H"` / `"R"`; with or without `isGame` |
-| `isRookie` | yes | Must be the quoted string `"1"`: `isRookie=1`, `true` and `"Y"` are rejected (`VALUE`) |
+| `isRookie` | yes | The string `"1"` or `"0"`: `isRookie=1`, `true` and `"Y"` are rejected (`VALUE`). The library quotes `1`/`0` |
+| `birthStateProvinceCode` | yes | e.g. `"ON"` |
 | `opponentFranchiseId` | yes | per-game rows (`isGame=true`) |
 | `decision` | yes | goalie per-game rows, e.g. `"W"` |
 | `teamId`, `teamAbbrev` | no | `TEAM`; use `franchiseId` |
 | `playerId`, `gameId` | no | `GAME_OR_PLAYER_ID` |
 | `skaterFullName` | no | `VALUE` for an exact name, `OPERATOR` for `like` |
-| `birthCountryCode`, `isActive`, `teamFullName` | no | `UNSUPPORTED` |
+| `birthCountryCode`, `isActive`, `teamFullName`, `currentTeamAbbrev`, `draftOverall`, `isInHallOfFameYn` | no | `UNSUPPORTED` |
+
+The library's table of these field types is `FILTER_FIELD_TYPES` in `src/api/edge-stats/query.ts`.
 
 ### `gameDate` ranges
 
