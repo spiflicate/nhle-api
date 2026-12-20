@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Team abbreviations are accepted in any case and sent in upper case (`'tor'` and `'Tor'` work like `'TOR'`), in every function that takes one: `gc.team.*`, `gc.scoreboard.team`, `gc.misc.meta.lookup` and `gc.game.officialReport.toiShift`. They used to fail with a `ValidationError` unless upper case
 - The `arktype` dependency now requires 2.2.10 or later (was 2.2.3). Before 2.2.6, piping a union skipped morphs nested in one of its branches without an error, so an argument schema could validate input without converting it
+- `gc.player.search` results are typed as `PlayerSearchResult` (`playerId`, `name`, `teamId`, `sweaterNumber`, ...), not `Record<string, unknown>`: a placeholder type exported under the same name had hidden the real one. Code reading fields the interface doesn't declare no longer compiles (#71)
+- `adv.goalies.saveLocation` and `adv.goalies.player`: in `shotLocationDetails`, the counts (`saves`, and on `saveLocation` also `shotsAgainst` and `goalsAgainst`), `savePctg`, `savesPercentile` and `savePctgPercentile` are `number | null`. The API sends `null` for an area that faced no shots, as in a backup goalie's season or a playoff run; the shots and goals percentiles stay `0` (#71)
 
 ### Fixed
 
