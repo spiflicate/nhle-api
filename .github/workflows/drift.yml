@@ -14,6 +14,12 @@
 #
 # The run fails when the check crashes, the issue can't be filed, or it
 # drifts outside the default branch, where no issue is filed.
+#
+# On the default branch, every run also adds what it saw (each check's
+# status and full response shape) to the drift-data branch (created on
+# the first run), for `bun run drift:history`: which fields come and go,
+# which are sometimes null, and which haven't been seen for a while. See
+# scripts/drift/observations.ts.
 name: API drift
 
 on:
@@ -22,7 +28,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write # the drift-data branch
   issues: write
 
 concurrency:
@@ -38,6 +44,8 @@ jobs:
       GH_REPO: ${{ github.repository }}
       ON_DEFAULT_BRANCH: ${{ github.ref_name == github.event.repository.default_branch }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      DATA: drift-data
+      DATA_BRANCH: drift-data
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -54,12 +62,37 @@ jobs:
             gh issue view "$issue" --json body --jq .body > previous.md
           fi
 
+      - name: Check out the history branch
+        if: env.ON_DEFAULT_BRANCH == 'true'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git fetch origin "$DATA_BRANCH"; then
+            git worktree add "$DATA" "origin/$DATA_BRANCH"
+            git -C "$DATA" checkout -B "$DATA_BRANCH"
+          else
+            git worktree add --orphan -b "$DATA_BRANCH" "$DATA"
+          fi
+
       - name: Check the live APIs
         id: check
         continue-on-error: true
         run: |
-          bun run drift --report drift-report.md \
-            --previous previous.md --new drift-new.md
+          args=(--report drift-report.md --previous previous.md --new drift-new.md)
+          if [ "$ON_DEFAULT_BRANCH" = true ]; then args+=(--observe "$DATA"); fi
+          bun run drift "${args[@]}"
+
+      # A crash records nothing, and the history just has a gap.
+      - name: Commit the run to the history
+        if: always() && env.ON_DEFAULT_BRANCH == 'true'
+        run: |
+          [ -d "$DATA" ] || exit 0
+          cd "$DATA"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -q -m "Drift: ${{ github.event_name }} run ${{ github.run_id }}"
+            git push origin "$DATA_BRANCH"
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The daily drift workflow records every run's check statuses and response shapes on the `drift-data` branch, and `bun run drift:history <dir>` summarizes them: fields that are only sometimes present or sometimes null, fields not seen for a while, and checks that stopped returning data (#71)
+
+### Fixed
+
+- `bun run drift --update` no longer replaces a baseline with one run's sample, which narrowed `null|number` to `number` and dropped fields that sample lacked. It now only adds to a baseline, and takes check names to update only those. `--prune <check>` drops the fields a check reports as removed (#71)
+
 ## [0.9.0] - 2026-12-18
 
 ### Migration

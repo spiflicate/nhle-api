@@ -1,0 +1,104 @@
+/**
+ * The drift history (scripts/drift/observations.ts): what each run of
+ * the drift check records, and the per-path statistics read from it.
+ */
+import { describe, expect, test } from 'bun:test';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+   checkHistory,
+   type RunRecord,
+   readHistory,
+   shapeId,
+   writeRun,
+} from '../../scripts/drift/observations.ts';
+import { type Shape, shapeOf } from '../../scripts/drift/shape.ts';
+
+function run(at: string, checks: RunRecord['checks']): RunRecord {
+   return { version: 1, at, checks };
+}
+
+describe('shapeId', () => {
+   test('is the same for equal shapes', () => {
+      expect(shapeId(shapeOf({ a: 1 }))).toBe(shapeId(shapeOf({ a: 2 })));
+      expect(shapeId(shapeOf({ a: 1 }))).not.toBe(
+         shapeId(shapeOf({ a: 'x' })),
+      );
+   });
+});
+
+describe('writeRun and readHistory', () => {
+   test('store each distinct shape once', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'drift-history-'));
+      const shape = shapeOf({ a: 1 });
+      const id = shapeId(shape);
+      for (const at of ['2026-12-01T09:23:00Z', '2026-12-02T09:23:00Z']) {
+         writeRun(
+            dir,
+            run(at, { c: { status: 'ok', volatile: false, shape: id } }),
+            new Map([[id, shape]]),
+         );
+      }
+      const history = readHistory(dir);
+      expect(history.runs.map((r) => r.at)).toEqual([
+         '2026-12-01T09:23:00Z',
+         '2026-12-02T09:23:00Z',
+      ]);
+      expect([...history.shapes.keys()]).toEqual([id]);
+   });
+});
+
+describe('checkHistory', () => {
+   const shapes = new Map<string, Shape>();
+   const add = (value: unknown) => {
+      const shape = shapeOf(value);
+      const id = shapeId(shape);
+      shapes.set(id, shape);
+      return id;
+   };
+   const runs = [
+      run('2026-12-01T09:00:00Z', {
+         c: {
+            status: 'ok',
+            volatile: false,
+            shape: add({ pick: 3, clock: { on: true } }),
+         },
+      }),
+      run('2026-12-02T09:00:00Z', {
+         c: { status: 'ok', volatile: false, shape: add({ pick: null }) },
+      }),
+      run('2026-12-03T09:00:00Z', {
+         c: { status: 'unavailable', volatile: false, detail: 'timeout' },
+      }),
+      run('2026-12-04T09:00:00Z', {
+         c: { status: 'ok', volatile: false, shape: add({ pick: 1 }) },
+      }),
+   ];
+   const h = checkHistory('c', runs, shapes);
+
+   test('counts runs by status and the last one with data', () => {
+      expect(h.runs).toBe(4);
+      expect(h.statuses).toEqual({ ok: 3, unavailable: 1 });
+      expect(h.lastData).toBe('2026-12-04');
+   });
+
+   test('counts each path against the runs its parent was in', () => {
+      const byPath = new Map(h.paths.map((p) => [p.path, p]));
+      expect(byPath.get('$.pick')).toEqual({
+         path: '$.pick',
+         seen: 3,
+         of: 3,
+         null: 1,
+         firstSeen: '2026-12-01',
+         lastSeen: '2026-12-04',
+      });
+      expect(byPath.get('$.clock')).toMatchObject({ seen: 1, of: 3 });
+      // Under a parent seen once, a child seen once is always present
+      expect(byPath.get('$.clock.on')).toMatchObject({ seen: 1, of: 1 });
+   });
+
+   test('ignores runs without the check', () => {
+      expect(checkHistory('other', runs, shapes).runs).toBe(0);
+   });
+});

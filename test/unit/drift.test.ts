@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import * as api from '#/api/index.ts';
+import { updateArgs } from '../../scripts/drift/args.ts';
 import baseline from '../../scripts/drift/baseline.json' with {
    type: 'json',
 };
@@ -19,6 +20,7 @@ import {
 import {
    diffShapes,
    mergeShapes,
+   pruneShape,
    shapeOf,
 } from '../../scripts/drift/shape.ts';
 import {
@@ -151,6 +153,94 @@ describe('mergeShapes', () => {
       expect(diffShapes(merged, shapeOf({ a: 2 }))).toEqual([
          { kind: 'removed', path: '$.clock', baseline: 'object' },
       ]);
+   });
+});
+
+describe('pruneShape', () => {
+   const before = shapeOf({
+      pick: null,
+      gone: 1,
+      kind: 1,
+      games: [{ id: 1 }],
+      name: { default: 'Montréal', fr: 'Montréal' },
+   });
+   const live = shapeOf({
+      pick: 3,
+      kind: 'x',
+      added: true,
+      games: [],
+      name: { default: 'Montreal' },
+   });
+
+   test('drops removed paths, keeping what the check ignores', () => {
+      expect(pruneShape(before, live)).toEqual({
+         $: 'object',
+         '$.added': 'boolean',
+         '$.games': 'array',
+         '$.games[]': 'object',
+         '$.games[].id': 'number',
+         '$.kind': 'string',
+         '$.name': 'object',
+         '$.name.default': 'string',
+         '$.name.{lang}': 'string',
+         '$.pick': 'null|number',
+      });
+      expect(diffShapes(pruneShape(before, live), live)).toEqual([]);
+   });
+
+   test('drops the children of a removed path', () => {
+      expect(
+         pruneShape(
+            shapeOf({ a: 1, clock: { running: true }, list: [{ id: 1 }] }),
+            shapeOf({ a: 1 }),
+         ),
+      ).toEqual({ $: 'object', '$.a': 'number' });
+   });
+});
+
+describe('updateArgs', () => {
+   const names = ['gc.score', 'gc.scoreboard', 'stats.skaters.getStats'];
+
+   test('updates every check without names', () => {
+      expect(updateArgs(['--update', '--report', 'out.md'], names)).toEqual(
+         {
+            update: new Set(names),
+            prune: new Set(),
+         },
+      );
+   });
+
+   test('reads the check names after each flag', () => {
+      expect(
+         updateArgs(
+            [
+               '--update',
+               'gc.score',
+               '--prune',
+               'gc.scoreboard',
+               '--report',
+               'x',
+            ],
+            names,
+         ),
+      ).toEqual({
+         update: new Set(['gc.score']),
+         prune: new Set(['gc.scoreboard']),
+      });
+   });
+
+   test('neither flag means a plain check', () => {
+      expect(updateArgs(['--report', 'out.md'], names)).toBeUndefined();
+   });
+
+   test('--prune needs check names', () => {
+      expect(() => updateArgs(['--prune'], names)).toThrow(/check name/);
+   });
+
+   test('rejects unknown check names', () => {
+      expect(() => updateArgs(['--update', 'gc.scores'], names)).toThrow(
+         /gc\.scores/,
+      );
    });
 });
 

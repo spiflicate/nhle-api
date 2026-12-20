@@ -80,13 +80,52 @@ export function mergeShapes(a: Shape, b: Shape): Shape {
    return fromKinds(kinds);
 }
 
+/**
+ * The baseline to save after pruning a check (`--prune`): the live
+ * kinds, without the paths `diffShapes` reports as removed or anything
+ * under them. It keeps what that diff ignores: `null` on a path whose
+ * sample happened to have none, items under a list that came back
+ * empty, and translations. Replacing the baseline outright would forget
+ * those, so a field that can be null would stop looking nullable after
+ * a run on a sample without one.
+ *
+ * `--update` never prunes: it merges (`mergeShapes`), so a field that is
+ * only sometimes present can't be dropped by accepting other changes.
+ */
+export function pruneShape(before: Shape, live: Shape): Shape {
+   const removed = new Set(
+      diffShapes(before, live)
+         .filter((c) => c.kind === 'removed')
+         .map((c) => c.path),
+   );
+   const kinds = new Map<string, Set<string>>();
+   for (const [path, k] of Object.entries(live)) {
+      const seen = new Set(k.split('|'));
+      if (before[path]?.split('|').includes('null')) seen.add('null');
+      kinds.set(path, seen);
+   }
+   for (const [path, k] of Object.entries(before)) {
+      if (kinds.has(path) || isWithin(path, removed)) continue;
+      kinds.set(path, new Set(k.split('|')));
+   }
+   return fromKinds(kinds);
+}
+
+/** Whether `path` is one of `paths` or under one of them */
+function isWithin(path: string, paths: Set<string>): boolean {
+   for (let p: string | undefined = path; p; p = parentOf(p)) {
+      if (paths.has(p)) return true;
+   }
+   return false;
+}
+
 export type Change =
    | { kind: 'added'; path: string; live: string }
    | { kind: 'removed'; path: string; baseline: string }
    | { kind: 'changed'; path: string; baseline: string; live: string };
 
 /** The path a value at `path` sits under, or undefined for the root */
-function parentOf(path: string): string | undefined {
+export function parentOf(path: string): string | undefined {
    const m = /^(.*)(\[\]|\.[^.[\]]+)$/.exec(path);
    return m?.[1] || undefined;
 }
