@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Team abbreviations are accepted in any case and sent in upper case (`'tor'` and `'Tor'` work like `'TOR'`), in every function that takes one: `gc.team.*`, `gc.scoreboard.team`, `gc.misc.meta.lookup` and `gc.game.officialReport.toiShift`. They used to fail with a `ValidationError` unless upper case
+- The `arktype` dependency now requires 2.2.10 or later (was 2.2.3). Before 2.2.6, piping a union skipped morphs nested in one of its branches without an error, so an argument schema could validate input without converting it
 
 ### Fixed
 
