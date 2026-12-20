@@ -83,7 +83,7 @@
       "typescript": "^5.9.3"
    },
    "dependencies": {
-      "arktype": "^2.2.3"
+      "arktype": "^2.2.10"
    },
    "publishConfig": {
       "access": "public"
