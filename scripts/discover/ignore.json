@@ -41,6 +41,7 @@
       "/now": "suffix the site appends to Edge paths the library calls with a season",
       "/page-builder-text-editor": "CMS component name",
       "/page/": "CMS path",
+      "/png/600x600/": "assets.nhle.com image folder (team logos, the PNG the site tries before the SVG)",
       "/png/64x64/": "assets.nhle.com image folder",
       "/scores": "site route",
       "/scores/{}": "site route (nhl.com/scores/{date})",

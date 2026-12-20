@@ -144,6 +144,11 @@ export const gamePaths = {
       /** Tracking frames for a goal, on wsr.nhle.com. */
       frames: 'sprites/{season}/{gameId}/ev{eventId}.json',
    },
+   /** Official game reports as JSON. */
+   officialReport: {
+      /** One team's time-on-ice report (the JSON form of TH/TV). */
+      toiShift: 'official-report/{gameId}/{team}/toi-shift',
+   },
    /** Where to watch information. */
    whereToWatch: 'where-to-watch',
    /** Network TV schedule for a specific date. */

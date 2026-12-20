@@ -13,6 +13,7 @@ import type {
    GameId,
    LeagueSchedule,
    NetworkTVSchedule,
+   OfficialReportTOIShift,
    PlayoffBracket,
    PlayoffSeries,
    PlayoffSeriesSchedule,
@@ -22,6 +23,7 @@ import type {
    ScheduleCalendar,
    Season,
    SeriesLetter,
+   TeamAbbrev,
    WhereToWatch,
    WSCGameStory,
    WSCPlayByPlay,
@@ -34,6 +36,7 @@ import {
 } from '#/utils/date.ts';
 import {
    GameIdAndEventId,
+   GameIdAndTeam,
    GameId as GameIdAT,
    isParseError,
    NHLDate,
@@ -326,6 +329,48 @@ async function pptReplayFrames(
       eventId: parsed.eventId,
    });
    return wsrClient.get(path);
+}
+
+/**
+ * Official game reports in the JSON form nhl.com's report pages use
+ */
+export const officialReport = {
+   toiShift: officialReportTOIShift,
+};
+
+/**
+ * Get one team's time-on-ice report for a game: every shift of every
+ * player who dressed, with goal and penalty markers, and time on ice by
+ * period and strength. It's the JSON form of the TH/TV HTML report that
+ * `reports.shifts` parses, with NHL player IDs, so it needs no sweater
+ * number join. Times are in seconds.
+ * @param gameId - The unique identifier for the game (10-digit format)
+ * @param team - The team's abbreviation (e.g. 'TOR'). 'home' and 'away'
+ * aren't accepted
+ * @returns Promise resolving to the team's report. Games from 2009-10 on
+ * have shifts; older games answer with an empty `players` list. A game
+ * that hasn't been played, or a team that didn't play in it, fails with a
+ * NotFoundError
+ * @example
+ * ```ts
+ * officialReport.toiShift(2024020500, 'CAR').then((data) => console.log(data));
+ * ```
+ */
+async function officialReportTOIShift(
+   gameId: GameId,
+   team: TeamAbbrev,
+): Promise<APIResult<OfficialReportTOIShift>> {
+   const parsed = GameIdAndTeam({ gameId, team });
+   if (isParseError(parsed)) {
+      return {
+         success: false,
+         error: new ValidationError(parsed.summary, {
+            endpoint: p.officialReport.toiShift,
+         }),
+      };
+   }
+   const path = resolvePath(p.officialReport.toiShift, parsed);
+   return nhlClient.get(path);
 }
 
 /**

@@ -119,6 +119,12 @@ describe('Team Module', () => {
       expect(mockCalls[0]).toContain(`roster-season/${teamParam}`);
    });
 
+   test('rosterSeasons should send a lower-case abbreviation in upper case', async () => {
+      const result = await team.rosterSeasons('tor');
+      expectSuccess(result);
+      expect(mockCalls[0]).toContain('roster-season/TOR');
+   });
+
    test('roster should fetch roster for team and season', async () => {
       const teamParam = 'TOR';
       const seasonParam = 20232024;

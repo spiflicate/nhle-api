@@ -81,6 +81,10 @@ const gamecenter: DriftCheck[] = [
       name: 'gc.game.pptReplay.frames',
       run: async () => gc.game.pptReplay.frames(GAME, await goalEventId()),
    },
+   {
+      name: 'gc.game.officialReport.toiShift',
+      run: () => gc.game.officialReport.toiShift(GAME, 'CAR'),
+   },
    { name: 'gc.game.schedule', run: () => gc.game.schedule(DATE) },
    {
       name: 'gc.game.scheduleCalendar',
@@ -319,6 +323,11 @@ const gamecenter: DriftCheck[] = [
       // Event 52 is GAME's first period-start; only goals have a file
       run: () => gc.game.pptReplay.frames(GAME, 52),
       expectError: 'ClientError',
+   },
+   {
+      name: 'gc.game.officialReport.toiShift (team not in game)',
+      run: () => gc.game.officialReport.toiShift(GAME, TEAM),
+      expectError: 'NotFoundError',
    },
 ];
 

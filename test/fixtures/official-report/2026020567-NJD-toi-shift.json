@@ -1,0 +1,235 @@
+{
+   "reportHeader": {
+      "gameId": 2026020567,
+      "seasonId": 20262027,
+      "gameTypeId": 2,
+      "gameNumber": 567,
+      "gameDate": "2026-12-19",
+      "venue": {
+         "default": "Prudential Center"
+      },
+      "periodDescriptor": {
+         "number": 3,
+         "periodType": "REG",
+         "maxRegulationPeriods": 3
+      },
+      "attendance": 16514,
+      "startTimeUTC": "2026-12-19T17:00:00Z",
+      "puckDropTimeUTC": "2026-12-19T17:08:40Z",
+      "endTimeUTC": "2026-12-19T19:41:35Z",
+      "generatedTimeUTC": "2026-12-20T20:46:59Z",
+      "easternUTCOffset": "-05:00",
+      "venueUTCOffset": "-05:00",
+      "venueTimezone": "US/Eastern",
+      "gameState": "OFF",
+      "nhlLogo": {
+         "light": "https://assets.nhle.com/logos/nhl/svg/NHL_light.svg",
+         "dark": "https://assets.nhle.com/logos/nhl/svg/NHL_dark.svg"
+      },
+      "awayTeam": {
+         "id": 6,
+         "commonName": {
+            "default": "Bruins"
+         },
+         "abbrev": {
+            "default": "BOS"
+         },
+         "placeName": {
+            "default": "Boston"
+         },
+         "placeNameWithPreposition": {
+            "default": "Boston",
+            "fr": "de Boston"
+         },
+         "gameNumber": 35,
+         "splitGameNumber": 14,
+         "record": "19-15-1",
+         "score": 2,
+         "logo": {
+            "light": "https://assets.nhle.com/logos/nhl/svg/BOS_light.svg",
+            "dark": "https://assets.nhle.com/logos/nhl/svg/BOS_dark.svg"
+         }
+      },
+      "homeTeam": {
+         "id": 1,
+         "commonName": {
+            "default": "Devils"
+         },
+         "abbrev": {
+            "default": "NJD"
+         },
+         "placeName": {
+            "default": "New Jersey"
+         },
+         "placeNameWithPreposition": {
+            "default": "New Jersey",
+            "fr": "du New Jersey"
+         },
+         "gameNumber": 36,
+         "splitGameNumber": 20,
+         "record": "27-9-0",
+         "score": 5,
+         "logo": {
+            "light": "https://assets.nhle.com/logos/nhl/svg/NJD_light.svg",
+            "dark": "https://assets.nhle.com/logos/nhl/svg/NJD_dark.svg"
+         }
+      },
+      "clock": {
+         "timeRemaining": "00:00",
+         "secondsRemaining": 0,
+         "running": false,
+         "inIntermission": false
+      }
+   },
+   "teamId": 1,
+   "players": [
+      {
+         "player": {
+            "id": 8474596,
+            "sweaterNumber": 34,
+            "name": {
+               "default": "J. Allen"
+            },
+            "positionCode": "G",
+            "firstName": {
+               "default": "Jake"
+            },
+            "lastName": {
+               "default": "Allen"
+            }
+         },
+         "shifts": [
+            {
+               "shiftNumber": 1,
+               "periodDescriptor": {
+                  "number": 1,
+                  "periodType": "REG",
+                  "maxRegulationPeriods": 3
+               },
+               "start": {
+                  "timeInPeriod": 0,
+                  "timeRemaining": 1200
+               },
+               "end": {
+                  "timeInPeriod": 1200,
+                  "timeRemaining": 0
+               },
+               "duration": 1200,
+               "events": ["G", "P"]
+            }
+         ],
+         "periodSummary": {
+            "byPeriod": [
+               {
+                  "periodDescriptor": {
+                     "number": 1,
+                     "periodType": "REG",
+                     "maxRegulationPeriods": 3
+                  },
+                  "numberOfShifts": 1,
+                  "averageShift": 1200,
+                  "timeOnIce": {
+                     "evenStrength": 1049,
+                     "powerPlay": 125,
+                     "shortHanded": 26,
+                     "total": 1200
+                  }
+               }
+            ],
+            "totals": {
+               "numberOfShifts": 3,
+               "averageShift": 1200,
+               "timeOnIce": {
+                  "evenStrength": 2873,
+                  "powerPlay": 526,
+                  "shortHanded": 201,
+                  "total": 3600
+               }
+            }
+         }
+      },
+      {
+         "player": {
+            "id": 8475455,
+            "sweaterNumber": 5,
+            "name": {
+               "default": "B. Dillon"
+            },
+            "positionCode": "D",
+            "firstName": {
+               "default": "Brenden"
+            },
+            "lastName": {
+               "default": "Dillon"
+            }
+         },
+         "shifts": [
+            {
+               "shiftNumber": 1,
+               "periodDescriptor": {
+                  "number": 1,
+                  "periodType": "REG",
+                  "maxRegulationPeriods": 3
+               },
+               "start": {
+                  "timeInPeriod": 0,
+                  "timeRemaining": 1200
+               },
+               "end": {
+                  "timeInPeriod": 37,
+                  "timeRemaining": 1163
+               },
+               "duration": 37,
+               "events": []
+            },
+            {
+               "shiftNumber": 10,
+               "periodDescriptor": {
+                  "number": 2,
+                  "periodType": "REG",
+                  "maxRegulationPeriods": 3
+               },
+               "start": {
+                  "timeInPeriod": 663,
+                  "timeRemaining": 537
+               },
+               "end": {
+                  "timeInPeriod": 681,
+                  "timeRemaining": 519
+               },
+               "duration": 18,
+               "events": ["P"]
+            }
+         ],
+         "periodSummary": {
+            "byPeriod": [
+               {
+                  "periodDescriptor": {
+                     "number": 1,
+                     "periodType": "REG",
+                     "maxRegulationPeriods": 3
+                  },
+                  "numberOfShifts": 6,
+                  "averageShift": 55,
+                  "timeOnIce": {
+                     "evenStrength": 334,
+                     "powerPlay": 0,
+                     "shortHanded": 0,
+                     "total": 334
+                  }
+               }
+            ],
+            "totals": {
+               "numberOfShifts": 21,
+               "averageShift": 48,
+               "timeOnIce": {
+                  "evenStrength": 915,
+                  "powerPlay": 0,
+                  "shortHanded": 95,
+                  "total": 1010
+               }
+            }
+         }
+      }
+   ]
+}
