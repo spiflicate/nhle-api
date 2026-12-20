@@ -4,6 +4,8 @@
  *
  *    bun scripts/check-drift.ts                  # check, exit 1 on drift
  *    bun scripts/check-drift.ts --update         # accept live shapes
+ *    bun scripts/check-drift.ts --update <check> # ... for named checks only
+ *    bun scripts/check-drift.ts --prune <check>  # also drop removed paths
  *    bun scripts/check-drift.ts --report out.md  # also write a report
  *    bun scripts/check-drift.ts --report out.md --previous issue.md --new new.md
  *
@@ -28,6 +30,7 @@ import { join } from 'node:path';
 import type { APIResult } from '#/client/types.ts';
 import { config } from '#/config/index.ts';
 import { ErrorCategory, NHLError } from '#/errors/index.ts';
+import { type UpdateArgs, updateArgs } from './drift/args.ts';
 import type { DriftCheck } from './drift/checks.ts';
 import {
    type Finding,
@@ -38,9 +41,10 @@ import {
    writeState,
 } from './drift/findings.ts';
 import {
-   acceptShape,
    type Change,
    diffShapes,
+   mergeShapes,
+   pruneShape,
    type Shape,
    shapeOf,
 } from './drift/shape.ts';
@@ -324,7 +328,7 @@ function report(
          '',
          '- **unavailable**: the API did not answer. Re-run the workflow; if it persists, the endpoint may have moved.',
          '- **unexpected**: the call failed or returned nothing where data or a specific error was expected.',
-         '- **drift**: update the response types in `src/types/responses/`, then accept the new shapes with `bun run drift --update`. An unknown position code or game state needs `PositionCode`, `DraftPositionCode` or `GameState` (and the lists in `scripts/drift/values.ts`) widened instead.',
+         '- **drift**: update the response types in `src/types/responses/`, then accept the new shapes with `bun run drift --update "<check>"`, or for a field the API removed, `bun run drift --prune "<check>"`. An unknown position code or game state needs `PositionCode`, `DraftPositionCode` or `GameState` (and the lists in `scripts/drift/values.ts`) widened instead.',
       );
       if (tracked) {
          lines.push(
@@ -338,24 +342,37 @@ function report(
 
 async function main() {
    const args = process.argv.slice(2);
-   const update = args.includes('--update');
    const reportAt = args.indexOf('--report');
    const reportPath = reportAt >= 0 ? args[reportAt + 1] : undefined;
-   const previousAt = args.indexOf('--previous');
-   const previousPath =
-      previousAt >= 0 && !update ? args[previousAt + 1] : undefined;
    const newAt = args.indexOf('--new');
    const newPath = newAt >= 0 ? args[newAt + 1] : undefined;
 
    config.logLevel = 'silent';
    config.timeout = 15_000;
    const { checks } = await import('./drift/checks.ts');
+   let writing: UpdateArgs | undefined;
+   try {
+      writing = updateArgs(
+         args,
+         checks.map((c) => c.name),
+      );
+   } catch (error) {
+      console.error(error instanceof Error ? error.message : error);
+      process.exit(2);
+   }
+   const update = writing !== undefined;
+   const previousAt = args.indexOf('--previous');
+   const previousPath =
+      previousAt >= 0 && !update ? args[previousAt + 1] : undefined;
+   // Writing to named checks only runs those
+   const scope = writing && new Set([...writing.update, ...writing.prune]);
    const baseline: Record<string, Shape> = JSON.parse(
       readFileSync(BASELINE_PATH, 'utf8'),
    );
 
    const outcomes: Outcome[] = [];
    for (const check of checks) {
+      if (scope && !scope.has(check.name)) continue;
       const outcome = await evaluate(check, baseline);
       outcomes.push(outcome);
       console.log(
@@ -363,19 +380,46 @@ async function main() {
       );
    }
 
-   if (update) {
+   if (writing) {
+      const { prune } = writing;
+      const byName = new Map(outcomes.map((o) => [o.check.name, o]));
+      // Keep the file's order, so the diff shows only the checks written
+      const written = new Map(
+         checks.filter((c) => !c.expectError).map((c) => [c.name, c]),
+      );
       const next: Record<string, Shape> = {};
-      for (const o of outcomes) {
-         if (o.check.expectError) continue;
-         const before = baseline[o.check.name];
-         const shape =
-            before && o.shape
-               ? acceptShape(before, o.shape, !!o.check.volatile)
-               : (o.shape ?? before);
-         if (shape) next[o.check.name] = shape;
+      const names = new Set([...Object.keys(baseline), ...written.keys()]);
+      for (const name of names) {
+         if (!written.has(name)) continue;
+         const before = baseline[name];
+         const live = byName.get(name)?.shape;
+         const shape = !live
+            ? before
+            : !before
+              ? live
+              : prune.has(name)
+                ? pruneShape(before, live)
+                : mergeShapes(before, live);
+         if (shape) next[name] = shape;
       }
       writeFileSync(BASELINE_PATH, `${JSON.stringify(next, null, 3)}\n`);
       console.log(`\nWrote ${BASELINE_PATH}`);
+      for (const o of outcomes) {
+         const pruned = prune.has(o.check.name);
+         // On a volatile check, paths missing today are notes
+         const removed = [...o.changes, ...(pruned ? o.notes : [])].filter(
+            (c) => c.kind === 'removed',
+         );
+         if (removed.length === 0) continue;
+         const verb = pruned ? 'Dropped' : 'Kept';
+         console.log(`\n${o.check.name}: ${verb} paths missing today:`);
+         for (const c of removed) console.log(`  ${c.path}`);
+         if (!pruned) {
+            console.log(
+               `  (bun run drift --prune '${o.check.name}' drops them)`,
+            );
+         }
+      }
    }
 
    let tracked: Tracked | undefined;

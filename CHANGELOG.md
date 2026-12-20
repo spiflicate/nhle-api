@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `bun run drift --update` no longer narrows a baseline to one run's sample: it keeps `null` kinds, item paths under empty lists and translations that the check itself ignores, and drops only the paths the check reports as removed (#71)
+- `bun run drift --update` no longer replaces a baseline with one run's sample, which narrowed `null|number` to `number` and dropped fields that sample lacked. It now only adds to a baseline, and takes check names to update only those. `--prune <check>` drops the fields a check reports as removed (#71)
 
 ## [0.9.0] - 2026-12-18
 

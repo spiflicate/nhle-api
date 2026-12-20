@@ -4,6 +4,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import * as api from '#/api/index.ts';
+import { updateArgs } from '../../scripts/drift/args.ts';
 import baseline from '../../scripts/drift/baseline.json' with {
    type: 'json',
 };
@@ -17,9 +18,9 @@ import {
    writeState,
 } from '../../scripts/drift/findings.ts';
 import {
-   acceptShape,
    diffShapes,
    mergeShapes,
+   pruneShape,
    shapeOf,
 } from '../../scripts/drift/shape.ts';
 import {
@@ -155,7 +156,7 @@ describe('mergeShapes', () => {
    });
 });
 
-describe('acceptShape', () => {
+describe('pruneShape', () => {
    const before = shapeOf({
       pick: null,
       gone: 1,
@@ -171,8 +172,8 @@ describe('acceptShape', () => {
       name: { default: 'Montreal' },
    });
 
-   test('changes only what the check reports', () => {
-      expect(acceptShape(before, live, false)).toEqual({
+   test('drops removed paths, keeping what the check ignores', () => {
+      expect(pruneShape(before, live)).toEqual({
          $: 'object',
          '$.added': 'boolean',
          '$.games': 'array',
@@ -184,29 +185,61 @@ describe('acceptShape', () => {
          '$.name.{lang}': 'string',
          '$.pick': 'null|number',
       });
+      expect(diffShapes(pruneShape(before, live), live)).toEqual([]);
    });
 
-   test('keeps null that a sample without it would drop', () => {
-      const nullable = shapeOf({ draftRound: null });
+   test('drops the children of a removed path', () => {
       expect(
-         acceptShape(nullable, shapeOf({ draftRound: 2 }), false),
-      ).toEqual({ $: 'object', '$.draftRound': 'null|number' });
+         pruneShape(
+            shapeOf({ a: 1, clock: { running: true }, list: [{ id: 1 }] }),
+            shapeOf({ a: 1 }),
+         ),
+      ).toEqual({ $: 'object', '$.a': 'number' });
+   });
+});
+
+describe('updateArgs', () => {
+   const names = ['gc.score', 'gc.scoreboard', 'stats.skaters.getStats'];
+
+   test('updates every check without names', () => {
+      expect(updateArgs(['--update', '--report', 'out.md'], names)).toEqual(
+         {
+            update: new Set(names),
+            prune: new Set(),
+         },
+      );
    });
 
-   test('leaves nothing for the next check to report', () => {
-      expect(diffShapes(acceptShape(before, live, false), live)).toEqual(
-         [],
-      );
-      // Volatile checks only note removed paths, never fail on them
-      const kinds = diffShapes(acceptShape(before, live, true), live).map(
-         (c) => c.kind,
-      );
-      expect(kinds).toEqual(['removed']);
+   test('reads the check names after each flag', () => {
+      expect(
+         updateArgs(
+            [
+               '--update',
+               'gc.score',
+               '--prune',
+               'gc.scoreboard',
+               '--report',
+               'x',
+            ],
+            names,
+         ),
+      ).toEqual({
+         update: new Set(['gc.score']),
+         prune: new Set(['gc.scoreboard']),
+      });
    });
 
-   test('merges volatile shapes, keeping removed paths', () => {
-      expect(acceptShape(before, live, true)).toEqual(
-         mergeShapes(before, live),
+   test('neither flag means a plain check', () => {
+      expect(updateArgs(['--report', 'out.md'], names)).toBeUndefined();
+   });
+
+   test('--prune needs check names', () => {
+      expect(() => updateArgs(['--prune'], names)).toThrow(/check name/);
+   });
+
+   test('rejects unknown check names', () => {
+      expect(() => updateArgs(['--update', 'gc.scores'], names)).toThrow(
+         /gc\.scores/,
       );
    });
 });

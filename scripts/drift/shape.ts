@@ -81,22 +81,18 @@ export function mergeShapes(a: Shape, b: Shape): Shape {
 }
 
 /**
- * The baseline to save after accepting a live shape (`--update`).
+ * The baseline to save after pruning a check (`--prune`): the live
+ * kinds, without the paths `diffShapes` reports as removed or anything
+ * under them. It keeps what that diff ignores: `null` on a path whose
+ * sample happened to have none, items under a list that came back
+ * empty, and translations. Replacing the baseline outright would forget
+ * those, so a field that can be null would stop looking nullable after
+ * a run on a sample without one.
  *
- * A volatile check merges, since one day's data rarely shows every
- * field. Any other check takes the live kinds and drops the paths
- * `diffShapes` reports as removed, but keeps what that diff ignores:
- * `null` on a path whose sample happened to have none, items under a
- * list that came back empty, and translations. Replacing the baseline
- * outright would forget those, so a field that can be null would stop
- * looking nullable after a run on a sample without one.
+ * `--update` never prunes: it merges (`mergeShapes`), so a field that is
+ * only sometimes present can't be dropped by accepting other changes.
  */
-export function acceptShape(
-   before: Shape,
-   live: Shape,
-   volatile: boolean,
-): Shape {
-   if (volatile) return mergeShapes(before, live);
+export function pruneShape(before: Shape, live: Shape): Shape {
    const removed = new Set(
       diffShapes(before, live)
          .filter((c) => c.kind === 'removed')
@@ -109,10 +105,18 @@ export function acceptShape(
       kinds.set(path, seen);
    }
    for (const [path, k] of Object.entries(before)) {
-      if (kinds.has(path) || removed.has(path)) continue;
+      if (kinds.has(path) || isWithin(path, removed)) continue;
       kinds.set(path, new Set(k.split('|')));
    }
    return fromKinds(kinds);
+}
+
+/** Whether `path` is one of `paths` or under one of them */
+function isWithin(path: string, paths: Set<string>): boolean {
+   for (let p: string | undefined = path; p; p = parentOf(p)) {
+      if (paths.has(p)) return true;
+   }
+   return false;
 }
 
 export type Change =
