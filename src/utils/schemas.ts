@@ -73,13 +73,21 @@ export const Season = type('number.integer | string.numeric.parse')
    .pipe((v) => v.toString())
    .describe(`a valid NHL season, e.g. ${NHL.CURRENT.SEASON}`);
 
-export const TeamAbbrev = type
+const TeamAbbrevCode = type
    .enumerated(
       ...(Object.keys(NHL.TeamsEnum) as (keyof typeof NHL.TeamsEnum)[]),
       ...(Object.keys(
          NHL.InactiveTeamsEnum,
       ) as (keyof typeof NHL.InactiveTeamsEnum)[]),
    )
+   .describe('a valid NHL team abbreviation');
+
+/**
+ * A team abbreviation in any case, sent in upper case: the form the APIs
+ * document and always accept (some also take lower case)
+ */
+export const TeamAbbrev = type('string')
+   .pipe((v) => v.toUpperCase(), TeamAbbrevCode)
    .describe('a valid NHL team abbreviation');
 
 export const TeamId = type
@@ -376,13 +384,14 @@ export const GoalieLeaderCategory = type
    .enumerated('wins', 'shutouts', 'savePctg', 'goalsAgainstAverage')
    .describe('a goalie leaders category');
 
+// A missing list becomes []. The default is its own branch: piping the
+// whole `list | undefined` union would skip the element morphs (string
+// player ids parsed, team abbreviations upper-cased).
+const noIds = type('undefined').pipe((): never[] => []);
+
 export const BulkMetaParams = type({
-   players: PlayerId.array()
-      .or('undefined')
-      .pipe((v) => v ?? []),
-   teams: TeamAbbrev.array()
-      .or('undefined')
-      .pipe((v) => v ?? []),
+   players: PlayerId.array().or(noIds),
+   teams: TeamAbbrev.array().or(noIds),
 }).narrow(
    (v, ctx) =>
       v.players.length + v.teams.length > 0 ||

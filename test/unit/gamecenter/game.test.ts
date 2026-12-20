@@ -23,8 +23,23 @@
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import * as game from '#/api/gamecenter/game.ts';
-import { ValidationError } from '#/errors/index.ts';
+import { NotFoundError, ValidationError } from '#/errors/index.ts';
+import type { OfficialReportTOIShift } from '#/types/index.ts';
 import { testData } from '../../test-utils.ts';
+import { expectValidationError } from '../helpers.ts';
+
+/**
+ * Game 2026020567 (BOS at NJD), NJD's report from
+ * /v1/official-report/2026020567/NJD/toi-shift, fetched 2026-12-20.
+ * Trimmed to the starting goalie and one defenceman, two shifts each
+ * and the first period's summary; the values are as served.
+ */
+const TOI_SHIFT_FIXTURE: unknown = await Bun.file(
+   new URL(
+      '../../fixtures/official-report/2026020567-NJD-toi-shift.json',
+      import.meta.url,
+   ),
+).json();
 
 describe('Game Module', () => {
    let originalFetch: typeof globalThis.fetch;
@@ -351,51 +366,94 @@ describe('Game Module', () => {
    });
 
    describe('officialReport.toiShift', () => {
-      test("fetches one team's time-on-ice report by abbreviation", async () => {
+      const URL_NJD =
+         'https://api-web.nhle.com/v1/official-report/2026020567/NJD/toi-shift';
+
+      /** Answer every request with `response`, recording the URLs */
+      function respondWith(response: () => Response) {
          globalThis.fetch = (async (url: string) => {
             mockCalls.push(String(url));
-            return {
-               ok: true,
-               json: async () => ({
-                  reportHeader: {},
-                  teamId: 1,
-                  players: [],
-               }),
-            } as unknown as Response;
+            return response();
          }) as unknown as typeof globalThis.fetch;
+      }
+
+      test('returns the report as the API sends it', async () => {
+         respondWith(() => Response.json(TOI_SHIFT_FIXTURE));
 
          const result = await game.officialReport.toiShift(
             2026020567,
             'NJD',
          );
-         expect(result.success).toBeTrue();
-         expect(mockCalls).toEqual([
-            'https://api-web.nhle.com/v1/official-report/2026020567/NJD/toi-shift',
-         ]);
-      });
+         expect(mockCalls).toEqual([URL_NJD]);
+         if (!result.success) throw result.error;
+         expect(result.data as unknown).toEqual(TOI_SHIFT_FIXTURE);
 
-      test('rejects an invalid game ID without a request', async () => {
-         const result = await game.officialReport.toiShift(
-            'invalid' as unknown as number,
-            'NJD',
+         const report: OfficialReportTOIShift = result.data;
+         expect(report.teamId).toBe(report.reportHeader.homeTeam.id);
+         const goalie = report.players.find(
+            (p) => p.player.positionCode === 'G',
          );
-         expect(result.success).toBeFalse();
-         if (!result.success) {
-            expect(result.error).toBeInstanceOf(ValidationError);
-         }
-         expect(mockCalls).toHaveLength(0);
+         expect(goalie?.shifts[0]?.events).toEqual(['G', 'P']);
+         expect(goalie?.periodSummary.totals.timeOnIce.total).toBe(3600);
       });
 
-      test('rejects an unknown team without a request', async () => {
-         // The API wants an abbreviation; 'home' and 'away' give a 404
+      test('sends the abbreviation in upper case, whatever case it is given in', async () => {
+         respondWith(() => Response.json(TOI_SHIFT_FIXTURE));
+
+         for (const team of ['njd', 'Njd', 'NJD']) {
+            const result = await game.officialReport.toiShift(
+               2026020567,
+               team,
+            );
+            expect(result.success).toBeTrue();
+         }
+         expect(mockCalls).toEqual([URL_NJD, URL_NJD, URL_NJD]);
+      });
+
+      test('accepts a numeric-string game ID', async () => {
+         respondWith(() => Response.json(TOI_SHIFT_FIXTURE));
+
+         await game.officialReport.toiShift('2026020567', 'NJD');
+         expect(mockCalls).toEqual([URL_NJD]);
+      });
+
+      test('gives a NotFoundError for a team not in the game', async () => {
+         // The API answers an HTML error page, not JSON
+         respondWith(
+            () =>
+               new Response(
+                  '<html><title>Error 404 Not Found</title></html>',
+                  {
+                     status: 404,
+                     statusText: 'Not Found',
+                     headers: { 'Content-Type': 'text/html' },
+                  },
+               ),
+         );
+
          const result = await game.officialReport.toiShift(
             2026020567,
-            'home',
+            'TOR',
          );
          expect(result.success).toBeFalse();
          if (!result.success) {
-            expect(result.error).toBeInstanceOf(ValidationError);
+            expect(result.error).toBeInstanceOf(NotFoundError);
          }
+      });
+
+      test.each([
+         ['an invalid game ID', 'invalid', 'NJD'],
+         // The site's route words; the API wants an abbreviation
+         ['home instead of a team', 2026020567, 'home'],
+         ['away instead of a team', 2026020567, 'away'],
+         ['an unknown abbreviation', 2026020567, 'XYZ'],
+         ['an empty team', 2026020567, ''],
+      ])('rejects %s without a request', async (_, gameId, team) => {
+         const result = await game.officialReport.toiShift(
+            gameId as number,
+            team,
+         );
+         expectValidationError(result);
          expect(mockCalls).toHaveLength(0);
       });
    });

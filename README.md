@@ -55,7 +55,7 @@ The package exports five namespaces:
 | `reports` | Game reports | The official HTML game sheets on nhl.com: report URLs, recorded start and end times |
 | `video` | Brightcove | Titles and playable sources for highlight clips |
 
-Seasons are written as `20242025`. Game types are `2` (regular season) and `3` (playoffs). Dates take a `Date` or a `'YYYY-MM-DD'` string, are read in the NHL's time zone (America/New_York), and default to today.
+Seasons are written as `20242025`. Team abbreviations (`'TOR'`) can be given in any case. Game types are `2` (regular season) and `3` (playoffs). Dates take a `Date` or a `'YYYY-MM-DD'` string, are read in the NHL's time zone (America/New_York), and default to today.
 
 ### `gc.game`
 

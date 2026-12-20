@@ -23,9 +23,10 @@ export type GameType = typeof T.GameType.inferIn;
  */
 export type GameId = typeof T.GameId.inferIn;
 /**
- * Represents a valid NHL team abbreviation (e.g., NYR, MTL, ...)
+ * Represents a valid NHL team abbreviation (e.g., NYR, MTL, ...). Functions
+ * accept it in any case and send it in upper case.
  */
-export type TeamAbbrev = typeof T.TeamAbbrev.inferIn | (string & {});
+export type TeamAbbrev = typeof T.TeamAbbrev.infer | (string & {});
 /**
  * Represents a valid NHL team ID
  */

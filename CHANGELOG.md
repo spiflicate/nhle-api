@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The daily drift workflow records every run's check statuses and response shapes on the `drift-data` branch, and `bun run drift:history <dir>` summarizes them: fields that are only sometimes present or sometimes null, fields not seen for a while, and checks that stopped returning data (#71)
 - `gc.game.officialReport.toiShift(gameId, team)` for the JSON time-on-ice report nhl.com's report pages use (`official-report/{gameId}/{team}/toi-shift`), typed as `OfficialReportTOIShift`: each player's shifts, goal and penalty markers, and time on ice by period and strength, with NHL player IDs. Shifts from 2009-10 on
 
+### Changed
+
+- Team abbreviations are accepted in any case and sent in upper case (`'tor'` and `'Tor'` work like `'TOR'`), in every function that takes one: `gc.team.*`, `gc.scoreboard.team`, `gc.misc.meta.lookup` and `gc.game.officialReport.toiShift`. They used to fail with a `ValidationError` unless upper case
+
 ### Fixed
 
 - `bun run drift --update` no longer replaces a baseline with one run's sample, which narrowed `null|number` to `number` and dropped fields that sample lacked. It now only adds to a baseline, and takes check names to update only those. `--prune <check>` drops the fields a check reports as removed (#71)

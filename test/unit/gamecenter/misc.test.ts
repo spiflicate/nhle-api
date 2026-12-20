@@ -128,6 +128,12 @@ describe('Misc Module', () => {
          expect(url.searchParams.get('teams')).toBe('TOR,EDM');
       });
 
+      test('meta.lookup should send team abbreviations in upper case', async () => {
+         await misc.meta.lookup({ teams: ['tor', 'Edm'] });
+         const url = new URL(mockCalls[0] ?? '');
+         expect(url.searchParams.get('teams')).toBe('TOR,EDM');
+      });
+
       test('meta.lookup should leave out an empty list', async () => {
          await misc.meta.lookup({ teams: ['TOR'] });
          const url = new URL(mockCalls[0] ?? '');
