@@ -16,7 +16,7 @@ export interface OfficialReportTOIShift {
    /** The team the report is for */
    teamId: number;
    /** Every player who dressed for the team, goalies included */
-   players: TOIShiftPlayer[];
+   players: TimeOnIcePlayer[];
 }
 
 export interface OfficialReportHeader {
@@ -81,7 +81,8 @@ interface ReportPeriodDescriptor {
    maxRegulationPeriods: number;
 }
 
-export interface TOIShiftPlayer {
+/** One player's part of a time-on-ice report */
+export interface TimeOnIcePlayer {
    player: {
       id: number;
       sweaterNumber: number;
@@ -91,12 +92,10 @@ export interface TOIShiftPlayer {
       lastName: LocalizedText;
       positionCode: PositionCode;
    };
-   shifts: TOIShift[];
+   shifts: PlayerShift[];
    periodSummary: {
-      byPeriod: (TOIShiftSummary & {
-         periodDescriptor: ReportPeriodDescriptor;
-      })[];
-      totals: TOIShiftSummary;
+      byPeriod: PeriodTimeOnIce[];
+      totals: TimeOnIceSummary;
    };
 }
 
@@ -106,7 +105,8 @@ interface ShiftClock {
    timeRemaining: number;
 }
 
-export interface TOIShift {
+/** One shift of one player */
+export interface PlayerShift {
    shiftNumber: number;
    periodDescriptor: ReportPeriodDescriptor;
    start: ShiftClock;
@@ -117,15 +117,18 @@ export interface TOIShift {
     * Events during the shift, as the HTML report marks them: `G` a goal,
     * `P` a penalty
     */
-   events: TOIShiftEvent[];
+   events: ShiftEvent[];
 }
 
-export type TOIShiftEvent = 'G' | 'P' | (string & {});
+/**
+ * `G` a goal, `P` a penalty. Open, so a code the NHL adds still type-checks
+ * while the known ones autocomplete.
+ */
+export type ShiftEvent = 'G' | 'P' | (string & {});
 
-/** Times are in seconds */
-interface TOIShiftSummary {
+/** Shifts and time on ice, for a period or the whole game. Times are in seconds */
+export interface TimeOnIceSummary {
    numberOfShifts: number;
-   /** Seconds */
    averageShift: number;
    timeOnIce: {
       evenStrength: number;
@@ -133,4 +136,9 @@ interface TOIShiftSummary {
       shortHanded: number;
       total: number;
    };
+}
+
+/** A player's shifts and time on ice in one period */
+export interface PeriodTimeOnIce extends TimeOnIceSummary {
+   periodDescriptor: ReportPeriodDescriptor;
 }
