@@ -38,9 +38,9 @@ import {
    writeState,
 } from './drift/findings.ts';
 import {
+   acceptShape,
    type Change,
    diffShapes,
-   mergeShapes,
    type Shape,
    shapeOf,
 } from './drift/shape.ts';
@@ -369,8 +369,8 @@ async function main() {
          if (o.check.expectError) continue;
          const before = baseline[o.check.name];
          const shape =
-            o.check.volatile && before && o.shape
-               ? mergeShapes(before, o.shape)
+            before && o.shape
+               ? acceptShape(before, o.shape, !!o.check.volatile)
                : (o.shape ?? before);
          if (shape) next[o.check.name] = shape;
       }

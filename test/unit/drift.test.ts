@@ -17,6 +17,7 @@ import {
    writeState,
 } from '../../scripts/drift/findings.ts';
 import {
+   acceptShape,
    diffShapes,
    mergeShapes,
    shapeOf,
@@ -151,6 +152,62 @@ describe('mergeShapes', () => {
       expect(diffShapes(merged, shapeOf({ a: 2 }))).toEqual([
          { kind: 'removed', path: '$.clock', baseline: 'object' },
       ]);
+   });
+});
+
+describe('acceptShape', () => {
+   const before = shapeOf({
+      pick: null,
+      gone: 1,
+      kind: 1,
+      games: [{ id: 1 }],
+      name: { default: 'Montréal', fr: 'Montréal' },
+   });
+   const live = shapeOf({
+      pick: 3,
+      kind: 'x',
+      added: true,
+      games: [],
+      name: { default: 'Montreal' },
+   });
+
+   test('changes only what the check reports', () => {
+      expect(acceptShape(before, live, false)).toEqual({
+         $: 'object',
+         '$.added': 'boolean',
+         '$.games': 'array',
+         '$.games[]': 'object',
+         '$.games[].id': 'number',
+         '$.kind': 'string',
+         '$.name': 'object',
+         '$.name.default': 'string',
+         '$.name.{lang}': 'string',
+         '$.pick': 'null|number',
+      });
+   });
+
+   test('keeps null that a sample without it would drop', () => {
+      const nullable = shapeOf({ draftRound: null });
+      expect(
+         acceptShape(nullable, shapeOf({ draftRound: 2 }), false),
+      ).toEqual({ $: 'object', '$.draftRound': 'null|number' });
+   });
+
+   test('leaves nothing for the next check to report', () => {
+      expect(diffShapes(acceptShape(before, live, false), live)).toEqual(
+         [],
+      );
+      // Volatile checks only note removed paths, never fail on them
+      const kinds = diffShapes(acceptShape(before, live, true), live).map(
+         (c) => c.kind,
+      );
+      expect(kinds).toEqual(['removed']);
+   });
+
+   test('merges volatile shapes, keeping removed paths', () => {
+      expect(acceptShape(before, live, true)).toEqual(
+         mergeShapes(before, live),
+      );
    });
 });
 

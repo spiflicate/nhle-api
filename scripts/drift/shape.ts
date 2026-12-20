@@ -80,6 +80,41 @@ export function mergeShapes(a: Shape, b: Shape): Shape {
    return fromKinds(kinds);
 }
 
+/**
+ * The baseline to save after accepting a live shape (`--update`).
+ *
+ * A volatile check merges, since one day's data rarely shows every
+ * field. Any other check takes the live kinds and drops the paths
+ * `diffShapes` reports as removed, but keeps what that diff ignores:
+ * `null` on a path whose sample happened to have none, items under a
+ * list that came back empty, and translations. Replacing the baseline
+ * outright would forget those, so a field that can be null would stop
+ * looking nullable after a run on a sample without one.
+ */
+export function acceptShape(
+   before: Shape,
+   live: Shape,
+   volatile: boolean,
+): Shape {
+   if (volatile) return mergeShapes(before, live);
+   const removed = new Set(
+      diffShapes(before, live)
+         .filter((c) => c.kind === 'removed')
+         .map((c) => c.path),
+   );
+   const kinds = new Map<string, Set<string>>();
+   for (const [path, k] of Object.entries(live)) {
+      const seen = new Set(k.split('|'));
+      if (before[path]?.split('|').includes('null')) seen.add('null');
+      kinds.set(path, seen);
+   }
+   for (const [path, k] of Object.entries(before)) {
+      if (kinds.has(path) || removed.has(path)) continue;
+      kinds.set(path, new Set(k.split('|')));
+   }
+   return fromKinds(kinds);
+}
+
 export type Change =
    | { kind: 'added'; path: string; live: string }
    | { kind: 'removed'; path: string; baseline: string }
