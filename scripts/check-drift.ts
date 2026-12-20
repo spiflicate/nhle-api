@@ -6,6 +6,7 @@
  *    bun scripts/check-drift.ts --update         # accept live shapes
  *    bun scripts/check-drift.ts --update <check> # ... for named checks only
  *    bun scripts/check-drift.ts --prune <check>  # also drop removed paths
+ *    bun scripts/check-drift.ts --observe dir    # add this run to a history
  *    bun scripts/check-drift.ts --report out.md  # also write a report
  *    bun scripts/check-drift.ts --report out.md --previous issue.md --new new.md
  *
@@ -40,6 +41,7 @@ import {
    readState,
    writeState,
 } from './drift/findings.ts';
+import { type RunRecord, shapeId, writeRun } from './drift/observations.ts';
 import {
    type Change,
    diffShapes,
@@ -346,6 +348,9 @@ async function main() {
    const reportPath = reportAt >= 0 ? args[reportAt + 1] : undefined;
    const newAt = args.indexOf('--new');
    const newPath = newAt >= 0 ? args[newAt + 1] : undefined;
+   const observeAt = args.indexOf('--observe');
+   const observeDir = observeAt >= 0 ? args[observeAt + 1] : undefined;
+   const startedAt = new Date().toISOString();
 
    config.logLevel = 'silent';
    config.timeout = 15_000;
@@ -378,6 +383,32 @@ async function main() {
       console.log(
          `${ICON[outcome.status]} ${check.name}: ${outcome.status}${outcome.detail ? ` (${outcome.detail})` : ''}`,
       );
+   }
+
+   if (observeDir) {
+      const shapes = new Map<string, Shape>();
+      const record: RunRecord = {
+         version: 1,
+         at: startedAt,
+         ...(process.env.GITHUB_RUN_ID
+            ? { runId: process.env.GITHUB_RUN_ID }
+            : {}),
+         ...(process.env.GITHUB_SHA
+            ? { commit: process.env.GITHUB_SHA }
+            : {}),
+         checks: {},
+      };
+      for (const o of outcomes) {
+         const id = o.shape && shapeId(o.shape);
+         if (o.shape && id) shapes.set(id, o.shape);
+         record.checks[o.check.name] = {
+            status: o.status,
+            ...(o.detail ? { detail: o.detail } : {}),
+            volatile: !!o.check.volatile,
+            ...(id ? { shape: id } : {}),
+         };
+      }
+      console.log(`\nRecorded ${writeRun(observeDir, record, shapes)}`);
    }
 
    if (writing) {

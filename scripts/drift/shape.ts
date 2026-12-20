@@ -125,7 +125,7 @@ export type Change =
    | { kind: 'changed'; path: string; baseline: string; live: string };
 
 /** The path a value at `path` sits under, or undefined for the root */
-function parentOf(path: string): string | undefined {
+export function parentOf(path: string): string | undefined {
    const m = /^(.*)(\[\]|\.[^.[\]]+)$/.exec(path);
    return m?.[1] || undefined;
 }

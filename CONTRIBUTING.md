@@ -30,6 +30,15 @@ Report column types for `factCayenneExp` rewriting live in `src/api/edge-stats/f
 
 `--update` only adds to a baseline: new paths, and new types next to the old ones. A field missing from one run's sample, or a `null` it happened not to show, is kept, so accepting one change can't silently drop another. It lists each path it kept that the check reports as removed. `--prune` (which needs check names) drops those paths and everything under them, and replaces the types with the ones seen in this run, keeping `null` and anything the check itself ignores (items under a list that came back empty, translations). On a `volatile` check it also drops the paths that are only missing today, so prune those only for a field you know is gone. To drop a stale `null`, edit `baseline.json` by hand.
 
+Each run of the workflow also adds what it saw to the `drift-data` branch: every check's status and full response shape, including where `null` appeared (`scripts/drift/observations.ts`). The drift issue can't show what that history can: which fields come and go, which are sometimes null, and which haven't been seen for weeks. Check it before deciding a check should be `volatile`, a field optional or nullable, or a path pruned:
+
+```sh
+git fetch origin drift-data
+git worktree add ../nhle-api-worktrees/drift-data origin/drift-data
+bun run drift:history ../nhle-api-worktrees/drift-data              # checks with something to report
+bun run drift:history ../nhle-api-worktrees/drift-data --check '<check>'  # every path of one check
+```
+
 The drift check compares responses with the baseline, not with the TypeScript types, so a field typed as never null that comes back `null` isn't flagged. When a baseline path gains `null`, add `| null` to its field in `src/types/responses/` and note it under Changed in the changelog (#71).
 
 Checks for data that depends on the date or location (scoreboard, draft tracker) are marked `volatile`. A field missing from one of them is only noted, not reported as drift. New library functions need a check in `scripts/drift/checks.ts`; `test/unit/drift.test.ts` fails for any public function without one.
