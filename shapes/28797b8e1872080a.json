@@ -1,0 +1,19 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].easternStartTime": "string",
+ "$.data[].gameDate": "string",
+ "$.data[].gameNumber": "number",
+ "$.data[].gameScheduleStateId": "number",
+ "$.data[].gameStateId": "number",
+ "$.data[].gameType": "number",
+ "$.data[].homeScore": "number",
+ "$.data[].homeTeamId": "number",
+ "$.data[].id": "number",
+ "$.data[].period": "number",
+ "$.data[].season": "number",
+ "$.data[].visitingScore": "number",
+ "$.data[].visitingTeamId": "number",
+ "$.total": "number"
+}

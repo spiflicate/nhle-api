@@ -1,0 +1,13 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].currentTeamId": "number",
+ "$.data[].firstName": "string",
+ "$.data[].fullName": "string",
+ "$.data[].id": "number",
+ "$.data[].lastName": "string",
+ "$.data[].positionCode": "string",
+ "$.data[].sweaterNumber": "number",
+ "$.total": "number"
+}

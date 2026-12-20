@@ -1,0 +1,9 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].draftYear": "number",
+ "$.data[].id": "number",
+ "$.data[].rounds": "number",
+ "$.total": "number"
+}

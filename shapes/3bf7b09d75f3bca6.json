@@ -1,0 +1,12 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].franchiseId": "null|number",
+ "$.data[].fullName": "string",
+ "$.data[].id": "number",
+ "$.data[].leagueId": "number",
+ "$.data[].rawTricode": "string",
+ "$.data[].triCode": "string",
+ "$.total": "number"
+}

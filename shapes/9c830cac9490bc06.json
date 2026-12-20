@@ -1,0 +1,5 @@
+{
+ "$": "object",
+ "$.away": "string",
+ "$.home": "string"
+}

@@ -1,0 +1,12 @@
+{
+ "$": "object",
+ "$.date": "string",
+ "$.end": "object",
+ "$.end.local": "string",
+ "$.end.utc": "string",
+ "$.end.zone": "string",
+ "$.start": "object",
+ "$.start.local": "string",
+ "$.start.utc": "string",
+ "$.start.zone": "string"
+}

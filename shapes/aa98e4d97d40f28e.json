@@ -1,0 +1,23 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].currentTeamId": "number",
+ "$.data[].firstName": "string",
+ "$.data[].gameTypeId": "number",
+ "$.data[].gamesPlayed": "number",
+ "$.data[].id": "number",
+ "$.data[].lastName": "string",
+ "$.data[].milestone": "string",
+ "$.data[].milestoneAmount": "number",
+ "$.data[].playerFullName": "string",
+ "$.data[].playerId": "number",
+ "$.data[].so": "number",
+ "$.data[].teamAbbrev": "string",
+ "$.data[].teamCommonName": "string",
+ "$.data[].teamFullName": "string",
+ "$.data[].teamPlaceName": "string",
+ "$.data[].toiMinutes": "number",
+ "$.data[].wins": "number",
+ "$.total": "number"
+}

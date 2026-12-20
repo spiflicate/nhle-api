@@ -1,0 +1,20 @@
+{
+ "$": "array",
+ "$[]": "object",
+ "$[].all": "number",
+ "$[].highDanger": "number",
+ "$[].longRange": "number",
+ "$[].midRange": "number",
+ "$[].team": "object",
+ "$[].team.abbrev": "string",
+ "$[].team.commonName": "object",
+ "$[].team.commonName.default": "string",
+ "$[].team.id": "number",
+ "$[].team.placeNameWithPreposition": "object",
+ "$[].team.placeNameWithPreposition.default": "string",
+ "$[].team.placeNameWithPreposition.{lang}": "string",
+ "$[].team.slug": "string",
+ "$[].team.teamLogo": "object",
+ "$[].team.teamLogo.dark": "string",
+ "$[].team.teamLogo.light": "string"
+}

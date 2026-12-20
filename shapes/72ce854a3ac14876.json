@@ -1,0 +1,13 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].abbreviation": "string",
+ "$.data[].definition": "string",
+ "$.data[].firstSeasonForStat": "null|number",
+ "$.data[].fullName": "string",
+ "$.data[].id": "number",
+ "$.data[].languageCode": "string",
+ "$.data[].lastUpdated": "string",
+ "$.total": "number"
+}

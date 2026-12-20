@@ -1,0 +1,20 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].duration": "string",
+ "$.data[].endTime": "string",
+ "$.data[].eventNumber": "null",
+ "$.data[].gameId": "number",
+ "$.data[].id": "null",
+ "$.data[].period": "number",
+ "$.data[].playerId": "number",
+ "$.data[].shiftNumber": "number",
+ "$.data[].startTime": "string",
+ "$.data[].sweaterNumber": "number",
+ "$.data[].teamId": "number",
+ "$.gameId": "number",
+ "$.source": "string",
+ "$.total": "number",
+ "$.warnings": "array"
+}

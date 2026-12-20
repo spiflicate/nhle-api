@@ -1,0 +1,16 @@
+{
+ "$": "object",
+ "$.currentDate": "string",
+ "$.seasons": "array",
+ "$.seasons[]": "object",
+ "$.seasons[].conferencesInUse": "boolean",
+ "$.seasons[].divisionsInUse": "boolean",
+ "$.seasons[].id": "number",
+ "$.seasons[].pointForOTlossInUse": "boolean",
+ "$.seasons[].regulationWinsInUse": "boolean",
+ "$.seasons[].rowInUse": "boolean",
+ "$.seasons[].standingsEnd": "string",
+ "$.seasons[].standingsStart": "string",
+ "$.seasons[].tiesInUse": "boolean",
+ "$.seasons[].wildcardInUse": "boolean"
+}

@@ -1,0 +1,8 @@
+{
+ "$": "object",
+ "$.agree": "boolean",
+ "$.gamesPlayedOver20": "number",
+ "$.gamesPlayedUnder20": "number",
+ "$.savePctOver900": "number",
+ "$.savePctUnder900": "number"
+}

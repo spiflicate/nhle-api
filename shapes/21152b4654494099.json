@@ -1,0 +1,20 @@
+{
+ "$": "object",
+ "$.shotDifferential": "object",
+ "$.shotDifferential.shotAttemptDifferential": "number",
+ "$.shotDifferential.shotAttemptDifferentialRank": "number",
+ "$.shotDifferential.sogDifferential": "number",
+ "$.shotDifferential.sogDifferentialRank": "number",
+ "$.zoneTimeDetails": "array",
+ "$.zoneTimeDetails[]": "object",
+ "$.zoneTimeDetails[].defensiveZoneLeagueAvg": "number",
+ "$.zoneTimeDetails[].defensiveZonePctg": "number",
+ "$.zoneTimeDetails[].defensiveZoneRank": "number",
+ "$.zoneTimeDetails[].neutralZoneLeagueAvg": "number",
+ "$.zoneTimeDetails[].neutralZonePctg": "number",
+ "$.zoneTimeDetails[].neutralZoneRank": "number",
+ "$.zoneTimeDetails[].offensiveZoneLeagueAvg": "number",
+ "$.zoneTimeDetails[].offensiveZonePctg": "number",
+ "$.zoneTimeDetails[].offensiveZoneRank": "number",
+ "$.zoneTimeDetails[].strengthCode": "string"
+}

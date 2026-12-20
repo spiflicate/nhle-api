@@ -1,0 +1,6 @@
+{
+ "$": "object",
+ "$.currentOddsDate": "string",
+ "$.games": "array",
+ "$.lastUpdatedUTC": "string"
+}

@@ -1,0 +1,16 @@
+{
+ "$": "object",
+ "$.gameState": "string",
+ "$.seasonStates": "object",
+ "$.seasonStates.date": "string",
+ "$.seasonStates.gameType": "number",
+ "$.seasonStates.season": "number",
+ "$.teams": "array",
+ "$.teams[]": "object",
+ "$.teams[].name": "object",
+ "$.teams[].name.default": "string",
+ "$.teams[].name.{lang}": "string",
+ "$.teams[].teamId": "number",
+ "$.teams[].teamSlug": "string",
+ "$.teams[].tricode": "string"
+}

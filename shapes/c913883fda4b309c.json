@@ -1,0 +1,5 @@
+{
+ "$": "object",
+ "$.lastName": "object",
+ "$.lastName.default": "string"
+}

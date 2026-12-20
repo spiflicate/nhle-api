@@ -1,0 +1,21 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].franchiseId": "number",
+ "$.data[].fullName": "string",
+ "$.data[].id": "number",
+ "$.data[].leagueId": "number",
+ "$.data[].logos": "array",
+ "$.data[].logos[]": "object",
+ "$.data[].logos[].background": "string",
+ "$.data[].logos[].endSeason": "number",
+ "$.data[].logos[].id": "number",
+ "$.data[].logos[].secureUrl": "string",
+ "$.data[].logos[].startSeason": "number",
+ "$.data[].logos[].teamId": "number",
+ "$.data[].logos[].url": "string",
+ "$.data[].rawTricode": "string",
+ "$.data[].triCode": "string",
+ "$.total": "number"
+}

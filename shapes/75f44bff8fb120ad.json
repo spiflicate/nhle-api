@@ -1,0 +1,7 @@
+{
+ "$": "object",
+ "$.component": "string",
+ "$.gameTypeId": "number",
+ "$.id": "string",
+ "$.seasonId": "number"
+}

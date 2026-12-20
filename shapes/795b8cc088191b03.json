@@ -1,0 +1,17 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].country3Code": "string",
+ "$.data[].countryCode": "string",
+ "$.data[].countryName": "string",
+ "$.data[].hasPlayerStats": "number",
+ "$.data[].id": "string",
+ "$.data[].imageUrl": "null|string",
+ "$.data[].iocCode": "string",
+ "$.data[].isActive": "number",
+ "$.data[].nationalityName": "string",
+ "$.data[].olympicUrl": "null|string",
+ "$.data[].thumbnailUrl": "null|string",
+ "$.total": "number"
+}

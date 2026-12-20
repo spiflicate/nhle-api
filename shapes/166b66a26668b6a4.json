@@ -1,0 +1,22 @@
+{
+ "$": "array",
+ "$[]": "object",
+ "$[].active": "boolean",
+ "$[].birthCity": "string",
+ "$[].birthCountry": "string",
+ "$[].birthStateProvince": "string",
+ "$[].height": "string",
+ "$[].heightInCentimeters": "number",
+ "$[].heightInInches": "number",
+ "$[].lastSeasonId": "null|string",
+ "$[].lastTeamAbbrev": "null|string",
+ "$[].lastTeamId": "null|string",
+ "$[].name": "string",
+ "$[].playerId": "string",
+ "$[].positionCode": "string",
+ "$[].sweaterNumber": "null|number",
+ "$[].teamAbbrev": "null|string",
+ "$[].teamId": "null|string",
+ "$[].weightInKilograms": "number",
+ "$[].weightInPounds": "number"
+}

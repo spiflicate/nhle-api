@@ -1,0 +1,22 @@
+{
+ "$": "object",
+ "$.zoneStarts": "object",
+ "$.zoneStarts.defensiveZoneStartsPctg": "number",
+ "$.zoneStarts.defensiveZoneStartsPctgPercentile": "number",
+ "$.zoneStarts.neutralZoneStartsPctg": "number",
+ "$.zoneStarts.neutralZoneStartsPctgPercentile": "number",
+ "$.zoneStarts.offensiveZoneStartsPctg": "number",
+ "$.zoneStarts.offensiveZoneStartsPctgPercentile": "number",
+ "$.zoneTimeDetails": "array",
+ "$.zoneTimeDetails[]": "object",
+ "$.zoneTimeDetails[].defensiveZoneLeagueAvg": "number",
+ "$.zoneTimeDetails[].defensiveZonePctg": "number",
+ "$.zoneTimeDetails[].defensiveZonePercentile": "number",
+ "$.zoneTimeDetails[].neutralZoneLeagueAvg": "number",
+ "$.zoneTimeDetails[].neutralZonePctg": "number",
+ "$.zoneTimeDetails[].neutralZonePercentile": "number",
+ "$.zoneTimeDetails[].offensiveZoneLeagueAvg": "number",
+ "$.zoneTimeDetails[].offensiveZonePctg": "number",
+ "$.zoneTimeDetails[].offensiveZonePercentile": "number",
+ "$.zoneTimeDetails[].strengthCode": "string"
+}

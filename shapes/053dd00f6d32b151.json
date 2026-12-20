@@ -1,0 +1,10 @@
+{
+ "$": "object",
+ "$.data": "array",
+ "$.data[]": "object",
+ "$.data[].fullName": "string",
+ "$.data[].id": "number",
+ "$.data[].teamCommonName": "string",
+ "$.data[].teamPlaceName": "string",
+ "$.total": "number"
+}
