@@ -5,6 +5,7 @@ export * from './draft-tracker.ts';
 export * from './landing.ts';
 export * from './meta.ts';
 export * from './network-tv-schedule.ts';
+export * from './official-report.ts';
 export * from './partner-game.ts';
 export * from './play-by-play.ts';
 export * from './player.ts';

@@ -16,6 +16,7 @@
  * - pptReplay.goal() - Get goal replay data for a specific game and event
  * - pptReplay.event() - Get event replay data for a specific date
  * - pptReplay.frames() - Get tracked puck and player positions for a goal
+ * - officialReport.toiShift() - Get one team's time-on-ice report
  * - whereToWatch() - Get where-to-watch information
  * - networkTVSchedule() - Get TV schedule for a specific date
  */
@@ -340,6 +341,56 @@ describe('Game Module', () => {
          const result = await game.pptReplay.frames(
             2024020500,
             'invalid' as unknown as number,
+         );
+         expect(result.success).toBeFalse();
+         if (!result.success) {
+            expect(result.error).toBeInstanceOf(ValidationError);
+         }
+         expect(mockCalls).toHaveLength(0);
+      });
+   });
+
+   describe('officialReport.toiShift', () => {
+      test("fetches one team's time-on-ice report by abbreviation", async () => {
+         globalThis.fetch = (async (url: string) => {
+            mockCalls.push(String(url));
+            return {
+               ok: true,
+               json: async () => ({
+                  reportHeader: {},
+                  teamId: 1,
+                  players: [],
+               }),
+            } as unknown as Response;
+         }) as unknown as typeof globalThis.fetch;
+
+         const result = await game.officialReport.toiShift(
+            2026020567,
+            'NJD',
+         );
+         expect(result.success).toBeTrue();
+         expect(mockCalls).toEqual([
+            'https://api-web.nhle.com/v1/official-report/2026020567/NJD/toi-shift',
+         ]);
+      });
+
+      test('rejects an invalid game ID without a request', async () => {
+         const result = await game.officialReport.toiShift(
+            'invalid' as unknown as number,
+            'NJD',
+         );
+         expect(result.success).toBeFalse();
+         if (!result.success) {
+            expect(result.error).toBeInstanceOf(ValidationError);
+         }
+         expect(mockCalls).toHaveLength(0);
+      });
+
+      test('rejects an unknown team without a request', async () => {
+         // The API wants an abbreviation; 'home' and 'away' give a 404
+         const result = await game.officialReport.toiShift(
+            2026020567,
+            'home',
          );
          expect(result.success).toBeFalse();
          if (!result.success) {

@@ -63,6 +63,7 @@ Seasons are written as `20242025`. Game types are `2` (regular season) and `3` (
 - `wsc.gameStory(gameId)`, `wsc.playByPlay(gameId)`
 - `pptReplay.goal(gameId, eventId)`, `pptReplay.event(gameId, eventId)`: player and puck tracking for a replay
 - `pptReplay.frames(gameId, eventId)`: tracked puck and player positions around a goal, about 10 frames per second (the file behind `pptReplayUrl`)
+- `officialReport.toiShift(gameId, team)`: one team's time-on-ice report as JSON (`team` is an abbreviation such as `'TOR'`): every player's shifts with goal and penalty markers, and time on ice by period and strength, in seconds and with NHL player IDs. It has the same shifts as `reports.shifts` without the HTML parsing. Games from 2009-10 on have shifts; older games return an empty `players` list. A team that didn't play in the game, or a game not played yet, gives a `NotFoundError`
 - `schedule(date?)`, `scheduleCalendar(date?)`, `networkTVSchedule(date?)`
 - `playoffBracket(year?)`, `playoffSeries(season?)`, `playoffSeriesSchedule(seriesLetter, season?)`
 - `whereToWatch()`: deprecated. The NHL retired this endpoint and it now returns a `NotFoundError`.

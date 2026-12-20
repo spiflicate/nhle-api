@@ -326,6 +326,11 @@ export const GameIdAndEventId = type({
    eventId: EventId,
 });
 
+export const GameIdAndTeam = type({
+   gameId: GameId,
+   team: TeamAbbrev,
+});
+
 export const TeamAndSeasonParams = type({
    team: TeamAbbrev,
    season: Season.or('undefined').pipe((v) => v ?? NHL.CURRENT.SEASON),
