@@ -73,22 +73,25 @@ export const Season = type('number.integer | string.numeric.parse')
    .pipe((v) => v.toString())
    .describe(`a valid NHL season, e.g. ${NHL.CURRENT.SEASON}`);
 
-const TeamAbbrevCode = type
-   .enumerated(
-      ...(Object.keys(NHL.TeamsEnum) as (keyof typeof NHL.TeamsEnum)[]),
-      ...(Object.keys(
-         NHL.InactiveTeamsEnum,
-      ) as (keyof typeof NHL.InactiveTeamsEnum)[]),
-   )
-   .describe('a valid NHL team abbreviation');
+const TeamAbbrevCode = type.enumerated(
+   ...(Object.keys(NHL.TeamsEnum) as (keyof typeof NHL.TeamsEnum)[]),
+   ...(Object.keys(
+      NHL.InactiveTeamsEnum,
+   ) as (keyof typeof NHL.InactiveTeamsEnum)[]),
+);
 
 /**
  * A team abbreviation in any case, sent in upper case: the form the APIs
- * document and always accept (some also take lower case)
+ * document and always accept (some also take lower case).
+ *
+ * The code is checked before the conversion, not by piping into
+ * `TeamAbbrevCode`: that would quote the converted value in the error, and
+ * list every code instead of using the description.
  */
 export const TeamAbbrev = type('string')
-   .pipe((v) => v.toUpperCase(), TeamAbbrevCode)
-   .describe('a valid NHL team abbreviation');
+   .narrow((v) => TeamAbbrevCode.allows(v.toUpperCase()))
+   .pipe((v) => v.toUpperCase() as typeof TeamAbbrevCode.infer)
+   .describe('a valid NHL team abbreviation, e.g. TOR');
 
 export const TeamId = type
    .enumerated(
