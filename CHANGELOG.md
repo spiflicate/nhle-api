@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The daily drift workflow records every run's check statuses and response shapes on the `drift-data` branch, and `bun run drift:history <dir>` summarizes them: fields that are only sometimes present or sometimes null, fields not seen for a while, and checks that stopped returning data (#71)
 - `gc.game.officialReport.toiShift(gameId, team)` for the JSON time-on-ice report nhl.com's report pages use (`official-report/{gameId}/{team}/toi-shift`), typed as `OfficialReportTOIShift`: each player's shifts, goal and penalty markers, and time on ice by period and strength, with NHL player IDs. Shifts from 2009-10 on
-- Types for the shapes many responses share are exported, so they can be named: `PeriodDescriptor`, `PeriodType`, `GameOutcome`, `GameClock`, `GameSituation`, `GameSituationTeam`, `TeamBase` (`id` and `abbrev`) and `NamedTeam` (`TeamBase` with the team's names). One endpoint's `periodDescriptor` or `clock` now fits code typed for another's (#77)
+- Types for the shapes many responses share are exported, so they can be named: `PeriodDescriptor`, `PeriodType`, `GameOutcome`, `GameClock`, `GameSituation`, `GameSituationTeam`, `SeriesStatus`, `SpecialEvent`, `TeamBase` (`id` and `abbrev`) and `NamedTeam` (`TeamBase` with the team's names). One endpoint's `periodDescriptor` or `clock` now fits code typed for another's (#77)
+- `gc.score` results declare the fields the API sends once a game starts: `period`, `periodDescriptor`, `clock`, `goals`, `gameOutcome` (with `tie`), the recap and condensed game links, and each team's `score` and `sog`. Also `seriesStatus` and `seriesUrl` on playoff games, and `specialEvent` (#88)
 
 ### Changed
 
@@ -24,6 +25,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gc.game.playByPlay`: `strength` and `situationDescriptions` are no longer declared on `awayTeam` and `homeTeam`, and the teams in `situation` declare only `abbrev`, `strength` and `situationDescriptions`. Two interfaces with the same name had been merged, so each declared fields the API sends only on the other (#77)
 - `gc.game.schedule`: `homeTeam` declares `homeSplitSquad`, not `awaySplitSquad`, which the API sends only on `awayTeam` (#77)
 - `otPeriods` is declared (optional) on every `periodDescriptor` and `gameOutcome`; the API sends it for some overtime games (#77)
+- `gc.score`: `teamLeaders`, `ticketsLink`, `ticketsLinkFr` and each team's `record` and `odds` are optional. The API leaves them out once a game starts, so `game.teamLeaders.map(...)` compiled and then threw. Code reading them needs a check under `strict` (#88)
+- `goalModifier` can also be `'penalty-shot'`, `'own-goal'` or `'own-goal-empty-net'`, in `gc.game.landing`, `gc.game.wsc` and `gc.game.pptReplay`. A `switch` meant to cover every value needs the new cases (#88)
+- `situation.timeRemaining` and `situation.secondsRemaining` are optional, in `gc.score`, `gc.scoreboard` and `gc.game.{boxscore,landing,playByPlay,reports}`. The API leaves them out during an intermission when a power play carries over to the next period. Code reading them needs a check under `strict` (#88)
 
 ### Fixed
 

@@ -1,7 +1,7 @@
 /**
  * Common types used in Gamecenter API responses
  */
-import type { TeamAbbrev } from '../../types.ts';
+import type { SeriesLetter, TeamAbbrev } from '../../types.ts';
 
 /**
  * The current state of the game, in the order a game moves through them:
@@ -68,7 +68,13 @@ export type HexColorCode = `#${string}`;
 
 export type UTCOffset = `+${number}:${number}` | `-${number}:${number}`;
 
-export type GoalModifier = 'none' | 'empty-net' | 'awarded-empty-net';
+export type GoalModifier =
+   | 'none'
+   | 'empty-net'
+   | 'awarded-empty-net'
+   | 'penalty-shot'
+   | 'own-goal'
+   | 'own-goal-empty-net';
 
 export type DefendingSide = 'left' | 'right';
 
@@ -225,8 +231,10 @@ export interface GameSituation {
    homeTeam: GameSituationTeam;
    awayTeam: GameSituationTeam;
    situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
+   /** Missing during an intermission, when a power play carries over */
+   timeRemaining?: string;
+   /** Missing during an intermission, when a power play carries over */
+   secondsRemaining?: number;
 }
 
 /** One team's side of a `GameSituation`. */
@@ -251,4 +259,25 @@ export interface NamedTeam extends TeamBase {
    commonName: LocalizedText;
    placeName: LocalizedText;
    placeNameWithPreposition: LocalizedText;
+}
+
+/** Where a playoff series stands, on one of its games. */
+export interface SeriesStatus {
+   round: number;
+   seriesAbbrev: string;
+   seriesTitle: string;
+   seriesLetter: SeriesLetter;
+   neededToWin: number;
+   topSeedTeamAbbrev?: TeamAbbrev;
+   topSeedWins: number;
+   bottomSeedTeamAbbrev?: TeamAbbrev;
+   bottomSeedWins: number;
+   gameNumberOfSeries: number;
+}
+
+/** The named event a game is part of, e.g. the Heritage Classic. */
+export interface SpecialEvent {
+   parentId: number;
+   name: LocalizedText;
+   lightLogoUrl?: LocalizedText;
 }
