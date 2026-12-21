@@ -234,8 +234,9 @@ export function url(gameId: GameId, code: ReportCode): string {
  * report. The JSON APIs only have the scheduled start time.
  *
  * Times are printed in the venue's local zone and converted to UTC. A
- * zone abbreviation other than the North American zones, CET/CEST and
- * EET/EEST gives a ParseError rather than a guessed UTC time.
+ * zone abbreviation other than the North American zones (including
+ * PCT and ABT), GMT/BST, CET/CEST and EET/EEST gives a ParseError rather
+ * than a guessed UTC time.
  *
  * The report prints times without am/pm, so the start is read as the am
  * or pm time that falls between 1 hour before and 6 hours after the

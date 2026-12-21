@@ -42,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fractional years (`2024.5`), player IDs (`8478402.5`) and draft rounds (`1.5`), and game IDs given as a string with a fraction (`'2024020001.5'`), fail with a `ValidationError`. They used to be sent to the API (#89)
 - Dates that don't exist fail with a `ValidationError`. `'2024-02-31'` used to return data for March 2, and `gc.team.schedule.month` sent `'2024-13'` to the API. A date written as `'20240105'` made the function throw instead of returning an error (#93)
 - `gc.game.scheduleCalendar()` without a date uses the current date, as documented. It used to fail with a `ValidationError`
+- `reports.gameTimes` and `reports.gameSummary` read the zones `PCT`, `ABT`, `BST` and `GMT`, which failed with `Unknown time zone`. Since November 1, 2026 reports of Vancouver home games print `PCT` (UTC-7) and of Edmonton and Calgary home games `ABT` (UTC-6), so almost every home game of those three teams since then failed (#61). `BST` (UTC+1) is the London games of 2007 (`2007020001`, `2007020002`). `GMT` (UTC+0) has not appeared in a report yet. Any other zone still gives a `ParseError`
 
 ## [0.9.0] - 2026-12-18
 
