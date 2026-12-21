@@ -384,16 +384,13 @@ export const GoalieLeaderCategory = type
    .enumerated('wins', 'shutouts', 'savePctg', 'goalsAgainstAverage')
    .describe('a goalie leaders category');
 
-// A missing list becomes []. The default is its own branch because, before
-// arktype 2.2.6, piping the whole `list | undefined` union skipped morphs
-// nested in the list (string player ids parsed, team abbreviations
-// upper-cased), silently. The library allows those versions, and this form
-// works on all of them.
-const noIds = type('undefined').pipe((): never[] => []);
-
 export const BulkMetaParams = type({
-   players: PlayerId.array().or(noIds),
-   teams: TeamAbbrev.array().or(noIds),
+   players: PlayerId.array()
+      .or('undefined')
+      .pipe((v) => v ?? []),
+   teams: TeamAbbrev.array()
+      .or('undefined')
+      .pipe((v) => v ?? []),
 }).narrow(
    (v, ctx) =>
       v.players.length + v.teams.length > 0 ||
