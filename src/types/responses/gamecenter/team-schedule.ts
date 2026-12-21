@@ -1,4 +1,3 @@
-import type { SeriesLetter, TeamAbbrev } from '#/types/types.ts';
 import type {
    CountryCode,
    GameOutcome,
@@ -7,6 +6,8 @@ import type {
    LocalizedText,
    NamedTeam,
    PeriodDescriptor,
+   SeriesStatus,
+   SpecialEvent,
    TvBroadcast,
 } from './common.ts';
 
@@ -83,25 +84,6 @@ interface Team extends NamedTeam {
    hotelDesc?: string;
    promoLink?: string;
    promoDesc?: string;
-}
-
-interface SpecialEvent {
-   parentId: number;
-   name: LocalizedText;
-   lightLogoUrl?: LocalizedText;
-}
-
-interface SeriesStatus {
-   round: number;
-   seriesAbbrev: string;
-   seriesTitle: string;
-   seriesLetter: SeriesLetter;
-   neededToWin: number;
-   topSeedTeamAbbrev?: TeamAbbrev;
-   topSeedWins: number;
-   bottomSeedTeamAbbrev?: TeamAbbrev;
-   bottomSeedWins: number;
-   gameNumberOfSeries: number;
 }
 
 interface WinningGoal {

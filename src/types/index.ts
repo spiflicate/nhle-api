@@ -13,6 +13,8 @@ export type {
    PeriodDescriptor,
    PeriodType,
    PositionCode,
+   SeriesStatus,
+   SpecialEvent,
    TeamBase,
    ThemedLogos,
 } from './responses/gamecenter/common.ts';
