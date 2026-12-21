@@ -3,8 +3,9 @@ import type {
    GameState,
    GoalModifier,
    LocalizedText,
-   PeriodType,
+   PeriodDescriptor,
    Strength,
+   TeamBase,
 } from './common.ts';
 
 export interface PPTReplayGoal extends BasePPTReplay {
@@ -25,10 +26,8 @@ interface BasePPTReplay {
    gameType: number;
 }
 
-interface Team {
-   id: number;
+interface Team extends TeamBase {
    name: LocalizedText;
-   abbrev: string;
    placeName: LocalizedText;
    placeNameWithPreposition: LocalizedText;
    logo: string;
@@ -72,12 +71,6 @@ interface Player {
    name: LocalizedText;
    assistsToDate: number;
    sweaterNumber: number;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
 }
 
 /**

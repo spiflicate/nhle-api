@@ -1,12 +1,16 @@
-import type { TeamAbbrev } from '../../types.ts';
 import type {
+   GameClock,
+   GameOutcome,
    GameScheduleState,
+   GameSituation,
    GameState,
    LocalizedText,
+   NamedTeam,
+   PeriodDescriptor,
    PositionCode,
    TvBroadcast,
    UTCOffset,
-} from './common.js';
+} from './common.ts';
 
 export interface GamecenterBoxscore {
    id: number;
@@ -26,44 +30,21 @@ export interface GamecenterBoxscore {
    regPeriods: number;
    awayTeam: Team;
    homeTeam: Team;
-   clock: Clock;
+   clock: GameClock;
    playerByGameStats?: PlayerByGameStats;
    summary?: Summary;
    gameOutcome?: GameOutcome;
-   situation?: Situation;
+   situation?: GameSituation;
 }
 
-interface Team {
-   id: number;
-   commonName: LocalizedText;
-   abbrev: TeamAbbrev;
+interface Team extends NamedTeam {
    score?: number;
    sog?: number;
    logo: string;
    darkLogo: string;
-   placeName: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
    radioLink?: string;
    /** French-language radio stream, for teams that have one */
    radioLinkFr?: string;
-}
-
-interface Clock {
-   timeRemaining: string;
-   secondsRemaining: number;
-   running: boolean;
-   inIntermission: boolean;
-}
-
-interface GameOutcome {
-   lastPeriodType: string;
-   otPeriods?: number;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: string;
-   maxRegulationPeriods: number;
 }
 
 interface PlayerByGameStats {
@@ -129,19 +110,5 @@ interface Goalie extends BasePlayer {
 }
 
 type Decision = 'W' | 'L' | 'O';
-
-interface Situation {
-   homeTeam: SituationDetails;
-   awayTeam: SituationDetails;
-   situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
-}
-
-interface SituationDetails {
-   abbrev: string;
-   situationDescriptions?: string[];
-   strength: number;
-}
 
 type Summary = Record<string, unknown>;

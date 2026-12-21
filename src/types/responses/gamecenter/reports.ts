@@ -1,8 +1,12 @@
 import type {
+   GameClock,
+   GameOutcome,
    GameScheduleState,
+   GameSituation,
    GameState,
    LocalizedText,
-   PeriodType,
+   PeriodDescriptor,
+   TeamBase,
    UTCOffset,
 } from './common.ts';
 
@@ -96,12 +100,6 @@ interface ByPeriod {
    home: number;
 }
 
-interface PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
-}
-
 interface Shootout {
    awayDecidingGoal: number;
    awayConversions: number;
@@ -131,28 +129,14 @@ interface SeasonSeriesGame {
    periodDescriptor?: PeriodDescriptor;
    gameCenterLink: string;
    gameOutcome: GameOutcome;
-   clock?: Clock;
+   clock?: GameClock;
    /** Set while the game is live */
-   situation?: Situation;
+   situation?: GameSituation;
 }
 
-interface TeamDetail {
-   id: number;
-   abbrev: string;
+interface TeamDetail extends TeamBase {
    logo: string;
    score?: number;
-}
-
-interface Clock {
-   timeRemaining: string;
-   secondsRemaining: number;
-   running: boolean;
-   inIntermission: boolean;
-}
-
-interface GameOutcome {
-   lastPeriodType: PeriodType;
-   otPeriods?: number;
 }
 
 interface TeamGameStat {
@@ -191,20 +175,4 @@ interface TeamSeasonStatsDetail {
    faceoffWinningPctgRank: number;
    goalsForPerGamePlayedRank: number;
    goalsAgainstPerGamePlayedRank: number;
-}
-
-/** Skater strength while a game is live; set during power plays */
-interface Situation {
-   homeTeam: SituationTeam;
-   awayTeam: SituationTeam;
-   situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
-}
-
-interface SituationTeam {
-   abbrev: string;
-   /** e.g. `PP`, `EN` */
-   situationDescriptions?: string[];
-   strength: number;
 }

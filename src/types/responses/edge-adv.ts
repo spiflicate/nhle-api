@@ -5,7 +5,12 @@
  * Generated from live responses for two seasons (regular season and
  * playoffs) and kept in step by the API drift check.
  */
-import type { LocalizedText } from './gamecenter/common.ts';
+import type {
+   GameOutcome,
+   LocalizedText,
+   PeriodDescriptor,
+   ThemedLogos,
+} from './gamecenter/common.ts';
 
 /** A measurement in both unit systems (mph/km/h, feet/metres or miles/km) */
 export interface EdgeMeasurement {
@@ -36,27 +41,17 @@ export interface EdgeOverlay {
       abbrev: string;
       score: number;
    };
-   gameOutcome: {
-      lastPeriodType: string;
-      otPeriods?: number;
-   };
+   gameOutcome: GameOutcome;
    periodDescriptor: EdgePeriodDescriptor;
    timeInPeriod?: string;
    gameType: number;
 }
 
 /** Period of a game event */
-export interface EdgePeriodDescriptor {
-   maxRegulationPeriods: number;
-   number: number;
-   periodType: string;
-}
+export type EdgePeriodDescriptor = PeriodDescriptor;
 
 /** Team logo URLs for light and dark backgrounds */
-export interface EdgeTeamLogos {
-   light: string;
-   dark: string;
-}
+export type EdgeTeamLogos = ThemedLogos;
 
 /**
  * A team as Edge responses nest it. Detail and landing endpoints add

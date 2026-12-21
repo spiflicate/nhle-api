@@ -1,6 +1,7 @@
 /**
  * Common types used in Gamecenter API responses
  */
+import type { TeamAbbrev } from '../../types.ts';
 
 /**
  * The current state of the game, in the order a game moves through them:
@@ -186,8 +187,68 @@ export interface TvBroadcast {
    /** e.g. `en`, `fr`; on some broadcasts */
    languageCode?: string;
    parentId?: number;
-   logoUrls?: {
-      light: string;
-      dark: string;
-   };
+   logoUrls?: ThemedLogos;
+}
+
+/** Light and dark versions of a logo. */
+export interface ThemedLogos {
+   light: string;
+   dark: string;
+}
+
+/** A period of a game: the current or final one, or the one an event is in. */
+export interface PeriodDescriptor {
+   number: number;
+   periodType: PeriodType;
+   maxRegulationPeriods: number;
+   /** Only present for some games that went to overtime. */
+   otPeriods?: number;
+}
+
+/** How a finished game ended. */
+export interface GameOutcome {
+   lastPeriodType: PeriodType;
+   /** Only present for some games that went to overtime. */
+   otPeriods?: number;
+}
+
+/** The game clock. */
+export interface GameClock {
+   timeRemaining: string;
+   secondsRemaining: number;
+   running: boolean;
+   inIntermission: boolean;
+}
+
+/** Skater strength while a game is live; set during power plays. */
+export interface GameSituation {
+   homeTeam: GameSituationTeam;
+   awayTeam: GameSituationTeam;
+   situationCode: string;
+   timeRemaining: string;
+   secondsRemaining: number;
+}
+
+/** One team's side of a `GameSituation`. */
+export interface GameSituationTeam {
+   abbrev: TeamAbbrev;
+   /** e.g. `PP`, `EN` */
+   situationDescriptions?: string[];
+   strength: number;
+}
+
+/**
+ * What team objects have in common. Each endpoint adds its own fields: which
+ * names, logos and scores a team carries differs between them.
+ */
+export interface TeamBase {
+   id: number;
+   abbrev: TeamAbbrev;
+}
+
+/** A team with its full set of names. */
+export interface NamedTeam extends TeamBase {
+   commonName: LocalizedText;
+   placeName: LocalizedText;
+   placeNameWithPreposition: LocalizedText;
 }

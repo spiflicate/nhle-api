@@ -1,10 +1,12 @@
 import type {
+   GameClock,
    GameState,
    LocalizedText,
-   PeriodType,
+   PeriodDescriptor,
    PositionCode,
+   ThemedLogos,
    UTCOffset,
-} from './common.js';
+} from './common.ts';
 
 /**
  * One team's time-on-ice report (`official-report/{gameId}/{team}/toi-shift`):
@@ -26,7 +28,7 @@ export interface OfficialReportHeader {
    gameNumber: number;
    gameDate: string;
    venue: LocalizedText;
-   periodDescriptor: ReportPeriodDescriptor;
+   periodDescriptor: PeriodDescriptor;
    attendance: number;
    startTimeUTC: string;
    /** Missing for older games */
@@ -38,10 +40,10 @@ export interface OfficialReportHeader {
    venueUTCOffset: UTCOffset;
    venueTimezone: string;
    gameState: GameState;
-   nhlLogo: ReportLogo;
+   nhlLogo: ThemedLogos;
    awayTeam: ReportTeam;
    homeTeam: ReportTeam;
-   clock: ReportClock;
+   clock: GameClock;
    /** Games played as a named event (a season opener abroad, say) */
    specialEvent?: { name: LocalizedText };
 }
@@ -53,7 +55,7 @@ interface ReportTeam {
    abbrev: LocalizedText;
    placeName: LocalizedText;
    placeNameWithPreposition: LocalizedText;
-   logo: ReportLogo;
+   logo: ThemedLogos;
    score: number;
    /** The team's record after the game, e.g. `19-15-1` */
    record: string;
@@ -61,24 +63,6 @@ interface ReportTeam {
    gameNumber: number;
    /** The team's home or away game number in the season */
    splitGameNumber: number;
-}
-
-interface ReportLogo {
-   light: string;
-   dark: string;
-}
-
-interface ReportClock {
-   timeRemaining: string;
-   secondsRemaining: number;
-   running: boolean;
-   inIntermission: boolean;
-}
-
-interface ReportPeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
 }
 
 /** One player's part of a time-on-ice report */
@@ -108,7 +92,7 @@ interface ShiftClock {
 /** One shift of one player */
 export interface PlayerShift {
    shiftNumber: number;
-   periodDescriptor: ReportPeriodDescriptor;
+   periodDescriptor: PeriodDescriptor;
    start: ShiftClock;
    end: ShiftClock;
    /** Seconds */
@@ -140,5 +124,5 @@ export interface TimeOnIceSummary {
 
 /** A player's shifts and time on ice in one period */
 export interface PeriodTimeOnIce extends TimeOnIceSummary {
-   periodDescriptor: ReportPeriodDescriptor;
+   periodDescriptor: PeriodDescriptor;
 }

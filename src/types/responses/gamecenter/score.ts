@@ -1,10 +1,12 @@
 import type { TeamAbbrev } from '../../types.ts';
 import type {
    GameScheduleState,
+   GameSituation,
    GameState,
    HexColorCode,
    LocalizedText,
    PositionCode,
+   TeamBase,
    TvBroadcast,
    UTCOffset,
 } from './common.ts';
@@ -45,13 +47,11 @@ interface Game {
    ticketsLinkFr: string;
    teamLeaders: TeamLeader[];
    /** Set while the game is live */
-   situation?: Situation;
+   situation?: GameSituation;
 }
 
-interface Team {
-   id: number;
+interface Team extends TeamBase {
    name: LocalizedText;
-   abbrev: TeamAbbrev;
    record: string;
    logo: string;
    odds: Odd[];
@@ -85,20 +85,4 @@ interface OddsPartner {
    bgColor: HexColorCode;
    textColor: HexColorCode;
    accentColor: HexColorCode;
-}
-
-/** Skater strength while a game is live; set during power plays */
-interface Situation {
-   homeTeam: SituationTeam;
-   awayTeam: SituationTeam;
-   situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
-}
-
-interface SituationTeam {
-   abbrev: string;
-   /** e.g. `PP`, `EN` */
-   situationDescriptions?: string[];
-   strength: number;
 }

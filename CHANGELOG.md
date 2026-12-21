@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The daily drift workflow records every run's check statuses and response shapes on the `drift-data` branch, and `bun run drift:history <dir>` summarizes them: fields that are only sometimes present or sometimes null, fields not seen for a while, and checks that stopped returning data (#71)
 - `gc.game.officialReport.toiShift(gameId, team)` for the JSON time-on-ice report nhl.com's report pages use (`official-report/{gameId}/{team}/toi-shift`), typed as `OfficialReportTOIShift`: each player's shifts, goal and penalty markers, and time on ice by period and strength, with NHL player IDs. Shifts from 2009-10 on
+- Types for the shapes many responses share are exported, so they can be named: `PeriodDescriptor`, `PeriodType`, `GameOutcome`, `GameClock`, `GameSituation`, `GameSituationTeam`, `TeamBase` (`id` and `abbrev`) and `NamedTeam` (`TeamBase` with the team's names). One endpoint's `periodDescriptor` or `clock` now fits code typed for another's (#77)
 
 ### Changed
 
@@ -18,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `arktype` dependency now requires 2.2.10 or later (was 2.2.3). Before 2.2.6, piping a union skipped morphs nested in one of its branches without an error, so an argument schema could validate input without converting it
 - `gc.player.search` results are typed as `PlayerSearchResult` (`playerId`, `name`, `teamId`, `sweaterNumber`, ...), not `Record<string, unknown>`: a placeholder type exported under the same name had hidden the real one. Code reading fields the interface doesn't declare no longer compiles (#71)
 - `adv.goalies.saveLocation` and `adv.goalies.player`: in `shotLocationDetails`, the counts (`saves`, and on `saveLocation` also `shotsAgainst` and `goalsAgainst`), `savePctg`, `savesPercentile` and `savePctgPercentile` are `number | null`. The API sends `null` for an area that faced no shots, as in a backup goalie's season or a playoff run; the shots and goals percentiles stay `0` (#71)
+- `periodDescriptor.periodType` and `gameOutcome.lastPeriodType` are typed `PeriodType` (`'REG' | 'OT' | 'SO'`), not `string`, in `gc.game.boxscore`, `gc.game.playoffSeriesSchedule` and the `adv` overlays and period fields. Assigning a plain `string` to them, or comparing them with any other value, no longer compiles (#77)
+- `periodDescriptor.number` is required in `gc.team.schedule.*`, where the API always sends it. Code building those objects has to set it (#77)
+- `gc.game.playByPlay`: `strength` and `situationDescriptions` are no longer declared on `awayTeam` and `homeTeam`, and the teams in `situation` declare only `abbrev`, `strength` and `situationDescriptions`. Two interfaces with the same name had been merged, so each declared fields the API sends only on the other (#77)
+- `gc.game.schedule`: `homeTeam` declares `homeSplitSquad`, not `awaySplitSquad`, which the API sends only on `awayTeam` (#77)
+- `otPeriods` is declared (optional) on every `periodDescriptor` and `gameOutcome`; the API sends it for some overtime games (#77)
 
 ### Fixed
 

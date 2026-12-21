@@ -1,4 +1,4 @@
-import type { LocalizedText } from './common.js';
+import type { LocalizedText } from './common.ts';
 
 export interface NHLStandings {
    wildCardIndicator: boolean;

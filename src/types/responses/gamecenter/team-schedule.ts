@@ -1,10 +1,12 @@
 import type { SeriesLetter, TeamAbbrev } from '#/types/types.ts';
 import type {
    CountryCode,
+   GameOutcome,
    GameScheduleState,
    GameState,
    LocalizedText,
-   PeriodType,
+   NamedTeam,
+   PeriodDescriptor,
    TvBroadcast,
 } from './common.ts';
 
@@ -68,12 +70,7 @@ interface Game {
    alternateBroadcasts?: AlternateBroadcast[];
 }
 
-interface Team {
-   id: number;
-   commonName: LocalizedText;
-   placeName: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
-   abbrev: TeamAbbrev;
+interface Team extends NamedTeam {
    logo?: string;
    darkLogo?: string;
    homeSplitSquad?: boolean;
@@ -86,17 +83,6 @@ interface Team {
    hotelDesc?: string;
    promoLink?: string;
    promoDesc?: string;
-}
-
-interface GameOutcome {
-   lastPeriodType: PeriodType;
-}
-
-interface PeriodDescriptor {
-   number?: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
-   otPeriods?: number;
 }
 
 interface SpecialEvent {

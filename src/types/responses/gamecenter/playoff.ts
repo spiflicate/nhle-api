@@ -1,5 +1,12 @@
-import type { TeamAbbrev } from '../../types.ts';
-import type { GameState, LocalizedText, TvBroadcast } from './common.ts';
+import type {
+   GameOutcome,
+   GameState,
+   LocalizedText,
+   NamedTeam,
+   PeriodDescriptor,
+   TeamBase,
+   TvBroadcast,
+} from './common.ts';
 
 export interface PlayoffSeries {
    seasonId: number;
@@ -65,9 +72,7 @@ interface Series {
    losingTeamId?: number;
 }
 
-interface Seed {
-   id: number;
-   abbrev: string;
+interface Seed extends TeamBase {
    wins: number;
    logo?: string;
    darkLogo?: string;
@@ -128,9 +133,7 @@ interface BracketSeries {
 
 // type SeedRankAbbrev = 'WC1' | 'D3' | 'WC2' | 'D2' | 'D1';
 
-interface SeedTeam {
-   id: number;
-   abbrev: TeamAbbrev;
+interface SeedTeam extends TeamBase {
    name: LocalizedText;
    commonName: LocalizedText;
    placeNameWithPreposition: LocalizedText;
@@ -234,11 +237,9 @@ export interface PlayoffSeriesSchedule {
    fullCoverageUrl: FullCoverageURL;
 }
 
-interface ScheduleSeedTeam {
-   id: number;
+interface ScheduleSeedTeam extends TeamBase {
    /** Note: this is incorrectly named in the API, should be `commonName` */
    name: LocalizedText;
-   abbrev: TeamAbbrev;
    placeName: LocalizedText;
    placeNameWithPreposition: LocalizedText;
    conference: Conference;
@@ -282,23 +283,8 @@ interface Game {
    gameOutcome: GameOutcome;
 }
 
-interface Team {
-   id: number;
-   commonName: LocalizedText;
-   placeName: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
-   abbrev: TeamAbbrev;
+interface Team extends NamedTeam {
    score: number;
-}
-
-interface GameOutcome {
-   lastPeriodType: string;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: string;
-   maxRegulationPeriods: number;
 }
 
 interface SeriesStatus {

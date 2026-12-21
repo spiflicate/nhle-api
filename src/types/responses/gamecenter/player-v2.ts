@@ -14,9 +14,10 @@ import type {
    GameState,
    LocalizedText,
    Market,
-   PeriodType,
+   PeriodDescriptor,
    PositionCode,
    ShootsCatches,
+   ThemedLogos,
 } from './common.ts';
 
 /** Game result for the player's team. (W = Win, L = Loss, O = Overtime loss, T = Tie) */
@@ -25,12 +26,6 @@ export type PlayerGameDecision = 'W' | 'L' | 'O' | 'T';
 /** Whether the player's team was at home (H) or on the road (R). */
 export type HomeRoadFlag = 'H' | 'R';
 
-/** Light and dark versions of a logo. */
-export interface ThemedLogos {
-   light: string;
-   dark: string;
-}
-
 /** A player achievement shown under the name, e.g. Hockey Hall of Fame. */
 export interface PlayerBadge {
    logoUrl: LocalizedText;
@@ -38,13 +33,7 @@ export interface PlayerBadge {
 }
 
 /** Period the game ended in. */
-export interface PlayerV2PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
-   /** Only present for some games that went to overtime. */
-   otPeriods?: number;
-}
+export type PlayerV2PeriodDescriptor = PeriodDescriptor;
 
 // ---------------------------------------------------------------------------
 // header
