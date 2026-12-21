@@ -2,11 +2,7 @@ import { type Out, type Type, type } from 'arktype';
 import type { APIResult } from '#/client/types.ts';
 import { EDGE, NHL } from '#/constants/index.ts';
 import { ValidationError } from '#/errors/index.ts';
-import {
-   getCurrentNHLDate,
-   getNHLDate,
-   getNHLMonth,
-} from '#/utils/date.ts';
+import { getCurrentNHLDate, getNHLDate } from '#/utils/date.ts';
 
 export function isParseError(value: unknown): value is type.errors {
    return value instanceof type.errors;
@@ -60,19 +56,9 @@ export const Year = numeric((v) =>
    isIntegerBetween(v, NHL.START_YEAR, NHL.END_YEAR),
 ).describe(`a valid year from ${NHL.START_YEAR} to ${NHL.END_YEAR}`);
 
-export const NHLMonth = type('Date | string')
-   .narrow((v) => {
-      if (typeof v === 'string') {
-         return /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
-      } else if (v instanceof Date) {
-         return true;
-      }
-      return false;
-   })
-   .pipe((v) => (typeof v === 'string' ? v : getNHLMonth(v)))
-   .describe(
-      'a valid month, either as a string (formatted as YYYY-MM) or a Date object',
-   );
+export const NHLMonth = type('string')
+   .narrow((v) => /^\d{4}-(0[1-9]|1[0-2])$/.test(v))
+   .describe('a valid month, formatted as YYYY-MM');
 
 /**
  * Whether a string is a `YYYY-MM-DD` date that exists. arktype's

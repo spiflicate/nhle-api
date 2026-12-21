@@ -251,8 +251,8 @@ async function scheduleWeek(
 /**
  * Get the team schedule for any month
  * @param team - The team abbreviation (e.g., 'TOR', 'MTL', 'NYR')
- * @param date - The date indicating the month to get the schedule for (string 'YYYY-MM').
- * Defaults to current month
+ * @param date - The month to get the schedule for, as a 'YYYY-MM' string.
+ * Defaults to the current NHL month
  * @returns A promise that resolves to the club schedule for the specified month
  *
  * @example
@@ -265,15 +265,15 @@ async function scheduleWeek(
  */
 async function scheduleMonth(
    team: TeamAbbrev,
-   date?: Date | string,
+   date?: string,
 ): Promise<APIResult<TeamScheduleMonth>>;
 async function scheduleMonth(
    team: string,
-   date?: Date | string,
+   date?: string,
 ): Promise<APIResult<TeamScheduleMonth>>;
 async function scheduleMonth(
    team: TeamAbbrev | string,
-   date?: Date | string,
+   date?: string,
 ): Promise<APIResult<TeamScheduleMonth>> {
    const parsed = ScheduleParams({ team, month: date, date: undefined });
    if (isParseError(parsed)) {
