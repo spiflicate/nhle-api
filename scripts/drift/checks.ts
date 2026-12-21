@@ -255,6 +255,11 @@ const gamecenter: DriftCheck[] = [
       run: () => gc.team.schedule.month(TEAM, MONTH),
    },
    {
+      // MTL has fields TOR lacks: howToWatch, howToWatchFr, calendarUrlFr
+      name: 'gc.team.schedule.month (MTL)',
+      run: () => gc.team.schedule.month('MTL', MONTH),
+   },
+   {
       name: 'gc.team.schedule.week',
       run: () => gc.team.schedule.week(TEAM, DATE),
    },

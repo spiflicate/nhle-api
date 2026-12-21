@@ -12,8 +12,14 @@ import type {
 } from './common.ts';
 
 export interface TeamScheduleSeason {
+   /** The NHL season before, whether or not the team played in it */
    previousSeason?: number;
    currentSeason?: number;
+   /** The NHL season after; missing for the latest one */
+   nextSeason?: number;
+   howToWatch?: HowToWatch;
+   /** The French-language page, for teams that have one */
+   howToWatchFr?: HowToWatch;
    clubTimezone: string;
    clubUTCOffset: string;
    games: Game[];
@@ -23,6 +29,11 @@ export interface TeamScheduleMonth {
    currentMonth: string;
    nextMonth?: string;
    calendarUrl?: string;
+   /** The French-language calendar, for teams that have one */
+   calendarUrlFr?: string;
+   howToWatch?: HowToWatch;
+   /** The French-language page, for teams that have one */
+   howToWatchFr?: HowToWatch;
    clubTimezone: string;
    clubUTCOffset: string;
    games: Game[];
@@ -32,10 +43,22 @@ export interface TeamScheduleMonth {
 export interface TeamScheduleWeek {
    nextStartDate?: string;
    calendarUrl?: string;
+   /** The French-language calendar, for teams that have one */
+   calendarUrlFr?: string;
+   howToWatch?: HowToWatch;
+   /** The French-language page, for teams that have one */
+   howToWatchFr?: HowToWatch;
    clubTimezone: string;
    clubUTCOffset: string;
    games: Game[];
    previousStartDate?: string;
+}
+
+/** Where to find the team's broadcasts; only some teams have one */
+interface HowToWatch {
+   url: string;
+   /** Link text, e.g. `Where to Watch` */
+   text: string;
 }
 
 interface Game {
