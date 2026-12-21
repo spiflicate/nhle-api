@@ -49,7 +49,8 @@ export type EventId = typeof T.EventId.inferIn;
  */
 export type NHLDate = typeof T.NHLDate.inferIn;
 /**
- * Represents a valid NHL month in the format YYYY-MM
+ * Represents a valid NHL month: a string in the format YYYY-MM. Unlike
+ * {@link NHLDate}, it doesn't take a Date
  */
 export type NHLMonth = typeof T.NHLMonth.inferIn;
 /**

@@ -55,7 +55,7 @@ The package exports five namespaces:
 | `reports` | Game reports | The official HTML game sheets on nhl.com: report URLs, recorded start and end times |
 | `video` | Brightcove | Titles and playable sources for highlight clips |
 
-Seasons are written as `20242025`. Team abbreviations (`'TOR'`) can be given in any case. Game types are `2` (regular season) and `3` (playoffs). Dates default to the NHL date now, which changes at midnight Pacific, after the last games end. To choose a day, pass a `'YYYY-MM-DD'` string, which is used as written. A `Date` is a moment, and gives the NHL date at that moment: midnight on January 5 in Toronto (`new Date(2024, 0, 5)`) is still January 4. In the same way, choose a month with `'2024-01'`: `new Date(2024, 0, 1)` in Toronto is still December.
+Seasons are written as `20242025`. Team abbreviations (`'TOR'`) can be given in any case. Game types are `2` (regular season) and `3` (playoffs). Dates default to the NHL date now, which changes at midnight Pacific, after the last games end. To choose a day, pass a `'YYYY-MM-DD'` string, which is used as written. A `Date` is a moment, and gives the NHL date at that moment: midnight on January 5 in Toronto (`new Date(2024, 0, 5)`) is still January 4. A month (`schedule.month`) is only a `'YYYY-MM'` string, such as `'2024-01'`, or left out for the current NHL month. It doesn't take a `Date`, because `new Date(2024, 0, 1)` in Toronto is still December in Pacific time.
 
 ### `gc.game`
 

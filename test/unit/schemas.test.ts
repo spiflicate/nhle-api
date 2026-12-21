@@ -318,8 +318,7 @@ describe('schemas that take a number or a numeric string', () => {
 
 const DATE =
    'must be a valid date, either as a string (formatted as YYYY-MM-DD) or a Date object';
-const MONTH =
-   'must be a valid month, either as a string (formatted as YYYY-MM) or a Date object';
+const MONTH = 'must be a valid month, formatted as YYYY-MM';
 
 describe('NHLDate', () => {
    test.each([
@@ -363,12 +362,18 @@ describe('NHLDate', () => {
 });
 
 describe('NHLMonth', () => {
-   test('accepts every month, and a Date', () => {
+   test('accepts every month', () => {
       for (let month = 1; month <= 12; month++) {
          const value = `2024-${String(month).padStart(2, '0')}`;
          expect(NHLMonth(value)).toBe(value);
       }
-      expect(NHLMonth(new Date('2024-01-01T02:00:00Z'))).toBe('2023-12');
+   });
+
+   test('rejects a Date', () => {
+      expect(summary(NHLMonth(new Date(2024, 0, 1)))).toStartWith(MONTH);
+      expect(
+         isParseError(NHLMonth(new Date('2024-01-05T12:00:00Z'))),
+      ).toBeTrue();
    });
 
    test.each(['2024-13', '2024-00', '2024-1', '2024', '2024-01-05'])(
@@ -379,12 +384,12 @@ describe('NHLMonth', () => {
    );
 });
 
-test('date and month schemas take a string or a Date and return a string', () => {
+test('the date schema takes a string or a Date, the month schema only a string', () => {
    type In = string | Date;
    const types: [
       Equal<typeof NHLDate.inferIn, In>,
       Equal<typeof NHLDate.infer, string>,
-      Equal<typeof NHLMonth.inferIn, In>,
+      Equal<typeof NHLMonth.inferIn, string>,
       Equal<typeof NHLMonth.infer, string>,
    ] = [true, true, true, true];
    expect(types).not.toContain(false);
@@ -449,16 +454,29 @@ describe('functions that take a date, a month or a year', () => {
       for (const url of urls) expect(url).toEndWith(`/${expected}`);
    });
 
-   test('team.schedule.month still takes a year and month, or a Date', async () => {
+   test('team.schedule.month takes only a YYYY-MM string', async () => {
       expectSuccess(await team.schedule.month('TOR', '2024-01'));
-      expectSuccess(
-         await team.schedule.month('TOR', new Date('2024-01-05T12:00:00Z')),
-      );
-      expect(urls).toHaveLength(2);
-      for (const url of urls) expect(url).toEndWith('/2024-01');
+      expect(urls).toHaveLength(1);
+      expect(urls[0]).toEndWith('/2024-01');
 
-      expectValidationError(await team.schedule.month('TOR', '2024-13'));
-      expect(urls).toHaveLength(2);
+      const bad: unknown[] = [
+         new Date(2024, 0, 1),
+         42,
+         null,
+         '2024-13',
+         '2024-1',
+         '2024',
+         '2024-01-05',
+      ];
+      for (const month of bad) {
+         // @ts-expect-error a month is a 'YYYY-MM' string
+         const result = await team.schedule.month('TOR', month);
+         expectValidationError(result);
+         if (!result.success) {
+            expect(result.error.message).toContain(`month ${MONTH} (was `);
+         }
+      }
+      expect(urls).toHaveLength(1);
    });
 
    test.each([

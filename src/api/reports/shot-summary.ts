@@ -91,15 +91,15 @@ export interface PlayerShotPeriod extends ShotsByStrength {
  * Names are as printed (upper case); the report doesn't list goalie saves.
  *
  * `total` is the sum of `periods`, so it is only as reliable as those rows.
- * In some published reports, mostly 2019-20 to 2022-23 and rarely later, a period row prints
- * a shot in its `EV`, `PP` or `SH` cell that its own `total` cell doesn't
- * have. That shot stays in the figures as printed, so the per-strength
- * totals (`total.EV`, `total.PP`, `total.SH`) can add up to more than
- * `total.total`, which is the one that matches the play-by-play. `warnings`
- * shows it: `Strengths in player 6 ADAM LARSSON, period 2 don't add up`,
- * and usually a `players of <team>, period 2 (EV) don't add up` for the
- * team. Check the report's `warnings` before relying on a player's
- * per-strength totals in those seasons.
+ * In some published reports, mostly 2019-20 to 2022-23 and rarely later, a
+ * period row prints a shot in its `EV`, `PP` or `SH` cell that its own
+ * `total` cell doesn't have. That shot stays in the figures as printed, so
+ * the per-strength totals (`total.EV`, `total.PP`, `total.SH`) can add up
+ * to more than `total.total`, which is the one that matches the
+ * play-by-play. `warnings` shows it: `Strengths in player 6 ADAM LARSSON,
+ * period 2 don't add up`, and usually a `players of <team>, period 2 (EV)
+ * don't add up` for the team. Check the report's `warnings` before relying
+ * on a player's per-strength totals in those seasons.
  */
 export interface ShotSummaryPlayer {
    playerId: number;
