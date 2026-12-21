@@ -69,6 +69,14 @@ export async function getById(
 /**
  * Get a team report
  *
+ * `params` are rewritten into the form the report endpoints accept:
+ * `seasonId=20242025` is sent as a season range, and `sort` with `dir` as a
+ * JSON array. `cayenneExp` needs a season (or `gameDate` range) and a
+ * `gameTypeId`, joined with `and`. `or`, groups, `in`, `like`, `!=`,
+ * `playerId`, `gameId` and `teamId` are rejected; filter teams by
+ * `franchiseId`. `limit` is at most 100. See docs/QUERY_BUILDER_GUIDE.md
+ * for what works.
+ *
  * @param report - The report name (default: 'summary')
  * @param params - Query parameters including cayenneExp for filtering
  * @param lang - Language code (default: configured language)
@@ -97,7 +105,8 @@ export async function getStats(
 
 /**
  * Get team stats with low-level query parameters
- * This is the most flexible approach - you build the query parameters yourself
+ * Same as `getStats`, including the rewriting, with every argument but
+ * `lang` required.
  *
  * @param report - The report name (e.g., 'summary', 'powerplay')
  * @param params - Query parameters including cayenneExp for filtering
@@ -108,6 +117,7 @@ export async function getStats(
  * const result = await stats.teams.getStatsWithParams('summary', {
  *    cayenneExp: 'seasonId=20232024 and gameTypeId=2',
  *    sort: 'shotsForPerGame',
+ *    dir: 'desc',
  * });
  */
 export async function getStatsWithParams(
@@ -120,6 +130,10 @@ export async function getStatsWithParams(
 
 /**
  * Get team stats using a fluent query builder
+ *
+ * The parameters it returns are rewritten as in `getStats`. The builder's
+ * `or()`, `group()`, `in()`, `like()` and `notEquals()` don't work on
+ * reports.
  *
  * @param report - The report name (e.g., 'summary', 'powerplay')
  * @param buildQuery - Function that receives a CayenneQueryBuilder and returns params
@@ -144,7 +158,8 @@ export async function getStatsWithBuilder(
 
 /**
  * Get team stats with high-level convenience parameters
- * Every filter is matched with equality.
+ * Every filter is matched with equality, so use `getStats` for several
+ * seasons or a stat threshold. Rewritten as in `getStats`.
  *
  * @param report - The report name (e.g., 'summary', 'powerplay')
  * @param filters - Field filters, e.g. `{ seasonId: 20232024, gameTypeId: 2 }`
