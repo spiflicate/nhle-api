@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Functions that take a date reject strings with a time, such as `'2024-01-05T02:00:00Z'`, which used to give the UTC day. A string is an NHL date, used as written: pass `'2024-01-04'`. For the NHL date at a moment, pass a `Date` (#97)
 - NHL dates change at midnight Pacific, not midnight Eastern, so `gc.score()` keeps returning tonight's games until the last ones end. `NHL_TIMEZONE` is now `America/Los_Angeles`, which also applies to a `Date` passed to any function and to the date, month, year and season helpers in `nhle-api/toolkit`. Midnight in a zone east of Pacific is now the day before: `new Date(2024, 0, 5)` made in Toronto gives January 4, and used to give January 5. To choose a day, pass `'2024-01-05'`
 - `gc.team.schedule.month` takes only a `'YYYY-MM'` string, or no month for the current one, and a `Date` fails with a `ValidationError`. A `Date` is a moment read in Pacific time, so `new Date(2024, 0, 1)` made in Toronto is still December 2023 and silently returned the wrong month. Pass `'2024-01'`. `getNHLMonth` in `nhle-api/toolkit` is unchanged, for the month at a moment. The `NHLMonth` type is now `string`, not `string | Date`
+- `stats.skaters.getLeaders` and `stats.goalies.getLeaders` require `params` with a `cayenneExp`, e.g. `{ cayenneExp: 'season=20242025 and gameType=2' }`. The API needs both terms, so a call without a filter always failed with a `ClientError`; now it doesn't compile (#102)
 
 ### Fixed
 
@@ -44,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dates that don't exist fail with a `ValidationError`. `'2024-02-31'` used to return data for March 2, and `gc.team.schedule.month` sent `'2024-13'` to the API. A date written as `'20240105'` made the function throw instead of returning an error (#93)
 - `gc.game.scheduleCalendar()` without a date uses the current date, as documented. It used to fail with a `ValidationError`
 - `reports.gameTimes` and `reports.gameSummary` read the zones `PCT`, `ABT`, `BST` and `GMT`, which failed with `Unknown time zone`. Since November 1, 2026 reports of Vancouver home games print `PCT` (UTC-7) and of Edmonton and Calgary home games `ABT` (UTC-6), so almost every home game of those three teams since then failed (#61). `BST` (UTC+1) is the London games of 2007 (`2007020001`, `2007020002`). `GMT` (UTC+0) has not appeared in a report yet. Any other zone still gives a `ParseError`
+- `CayenneQueryBuilder.clear()` also drops a pending `or()` and any open groups. A builder reused after `or()` joined the new conditions with `or`, and one cleared inside a group failed on `build()` (#101)
 
 ## [0.9.0] - 2026-12-18
 

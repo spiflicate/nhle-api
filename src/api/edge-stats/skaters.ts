@@ -31,6 +31,9 @@ import type {
  * Look up players (skaters and goalies)
  *
  * The endpoint returns nothing without a filter, so pass a `cayenneExp`.
+ * It returns at most 5 rows per request, whatever `limit` says; `total` is
+ * the full count. Read the rest with `start: 5`, `start: 10` and so on, and
+ * a `sort` (such as `'id'`) to keep the order fixed.
  *
  * @param params - Query parameters, e.g. `{ cayenneExp: 'id=8478402' }`
  * @param lang - Language code (default: configured language)
@@ -52,11 +55,13 @@ export async function getPlayerInfo(
 /**
  * Get skater leaders for a stat category
  *
- * Without a filter the leaders are all-time; filter by season with
- * `{ cayenneExp: 'season=20242025 and gameType=2' }`.
+ * The API needs a single season and game type in `cayenneExp`, e.g.
+ * `season=20242025 and gameType=2`, and fails with a `ClientError` without
+ * them.
  *
  * @param statCategory - 'points', 'goals' or 'assists'
- * @param params - Query parameters (the endpoint ignores `limit`)
+ * @param params - Query parameters with a `cayenneExp` (the endpoint
+ *    ignores `limit`)
  * @param lang - Language code (default: configured language)
  * @returns Promise resolving to skater leaders
  *
@@ -67,7 +72,7 @@ export async function getPlayerInfo(
  */
 export async function getLeaders(
    statCategory: keyof typeof p.skater.leaders,
-   params: StatsQueryParams = {},
+   params: StatsQueryParams & { cayenneExp: string },
    lang: string = config.language,
 ): Promise<APIResultPaginated<SkaterLeader>> {
    const path = resolvePath(p.skater.leaders[statCategory], { lang });

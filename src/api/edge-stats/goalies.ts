@@ -29,11 +29,13 @@ import type {
 /**
  * Get goalie leaders for a stat category
  *
- * Without a filter the leaders are all-time; filter by season with
- * `{ cayenneExp: 'season=20242025 and gameType=2' }`.
+ * The API needs a single season and game type in `cayenneExp`, e.g.
+ * `season=20242025 and gameType=2`, and fails with a `ClientError` without
+ * them.
  *
  * @param statCategory - 'gaa', 'savePctg' or 'shutouts'
- * @param params - Query parameters (the endpoint ignores `limit`)
+ * @param params - Query parameters with a `cayenneExp` (the endpoint
+ *    ignores `limit`)
  * @param lang - Language code (default: configured language)
  * @returns Promise resolving to goalie leaders
  *
@@ -44,7 +46,7 @@ import type {
  */
 export async function getLeaders(
    statCategory: keyof typeof p.goalie.leaders,
-   params: StatsQueryParams = {},
+   params: StatsQueryParams & { cayenneExp: string },
    lang: string = config.language,
 ): Promise<APIResultPaginated<GoalieLeader>> {
    const path = resolvePath(p.goalie.leaders[statCategory], { lang });

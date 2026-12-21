@@ -476,6 +476,27 @@ describe('CayenneQueryBuilder', () => {
       expect(builder.build()).toBe('');
    });
 
+   test('should join with and again after clearing a pending or', () => {
+      const builder = new CayenneQueryBuilder()
+         .equals('field1', 'value1')
+         .or()
+         .equals('field2', 'value2');
+      builder.clear();
+      expect(builder.equals('x', 1).equals('y', 2).build()).toBe(
+         'x=1 and y=2',
+      );
+   });
+
+   test('should drop open groups when cleared', () => {
+      const builder = new CayenneQueryBuilder()
+         .equals('field1', 'value1')
+         .group()
+         .equals('field2', 'value2')
+         .group();
+      builder.clear();
+      expect(builder.equals('x', 1).build()).toBe('x=1');
+   });
+
    test('should support multiple sequential groups', () => {
       const query = new CayenneQueryBuilder()
          .group()

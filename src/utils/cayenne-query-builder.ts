@@ -346,11 +346,13 @@ export class CayenneQueryBuilder {
    }
 
    /**
-    * Clear all conditions
+    * Clear all conditions, open groups and a pending `or()`
     * @returns This builder instance for chaining
     */
    clear(): this {
       this.conditions = [];
+      this.currentLogicalOp = 'and';
+      this.groupStack = [];
       return this;
    }
 
