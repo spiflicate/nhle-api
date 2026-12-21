@@ -117,6 +117,63 @@ describe('parseGameTimes', () => {
       expect(times?.start).toEqual({ local: start, zone, utc });
    });
 
+   // Headers as printed, with the start the game's API data gives: the
+   // printed time and venueUTCOffset put each start at or just after it
+   it.each([
+      {
+         game: '2026020371, MIN @ VAN (-07:00)',
+         date: 'Saturday, November 21, 2026',
+         line: 'Start 8:10 PCT; End 10:54 PCT',
+         scheduled: '2026-11-22T03:00:00Z',
+         start: '2026-11-22T03:10:00Z',
+         end: '2026-11-22T05:54:00Z',
+      },
+      {
+         game: '2026020276, VAN @ EDM (-06:00)',
+         date: 'Saturday, November 7, 2026',
+         line: 'Start 9:14 ABT; End 11:42 ABT',
+         scheduled: '2026-11-08T03:00:00Z',
+         start: '2026-11-08T03:14:00Z',
+         end: '2026-11-08T05:42:00Z',
+      },
+      {
+         game: '2007020001, ANA @ LAK in London (+01:00)',
+         date: 'Saturday, September 29, 2007',
+         line: 'Start 5:31 BST; End 7:55 BST',
+         scheduled: '2007-09-29T16:00:00Z',
+         start: '2007-09-29T16:31:00Z',
+         end: '2007-09-29T18:55:00Z',
+      },
+   ])('reads the header of $game', (c) => {
+      for (const scheduledStart of [undefined, new Date(c.scheduled)]) {
+         const result = parseGameTimes(
+            summary(c.date, c.line),
+            scheduledStart,
+         );
+         if (!result.success) throw result.error;
+         expect(result.data.start?.utc).toBe(c.start);
+         expect(result.data.end?.utc).toBe(c.end);
+      }
+   });
+
+   // No report prints GMT yet (the only UK games in the data, 2007020001
+   // and 2007020002, were in British Summer Time), so this header is made
+   // up. GMT is UTC+0 wherever it appears.
+   it('converts a start in GMT, which has no real report yet', () => {
+      const times = parsed(
+         summary(
+            'Saturday, January 10, 2026',
+            'Start 7:30 GMT; End 9:58 GMT',
+         ),
+      );
+      expect(times.start).toEqual({
+         local: '7:30',
+         zone: 'GMT',
+         utc: '2026-01-10T19:30:00Z',
+      });
+      expect(times.end?.utc).toBe('2026-01-10T21:58:00Z');
+   });
+
    it.each([
       ['an unknown zone', 'Start 7:15 JST; End 9:50 JST', "'JST'"],
       ['an unknown end zone', 'Start 7:15 EDT; End 9:50 ET', "'ET'"],
