@@ -79,7 +79,11 @@ describe('Skaters Module', () => {
    });
 
    test('getLeaders should fetch skater leaders with attribute', async () => {
-      const result = await skaters.getLeaders('points', {}, 'en');
+      const result = await skaters.getLeaders(
+         'points',
+         { cayenneExp: 'season=20242025 and gameType=2' },
+         'en',
+      );
       expectSuccess(result);
       expect(mockCalls[0]).toContain('/leaders/skaters/points');
    });
