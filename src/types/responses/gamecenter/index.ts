@@ -25,5 +25,3 @@ export * from './team-schedule.ts';
 export * from './team-stats.ts';
 export * from './where-to-watch.ts';
 export * from './wsc.ts';
-
-export type PlayerSearchResult = Record<string, unknown>;

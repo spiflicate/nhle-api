@@ -719,12 +719,13 @@ export interface EdgeGoalieDetail {
       savePctgPercentile: number;
       savePctgLeagueAvg: number;
    }[];
+   /** Counts and percentages are null in an area that faced no shots */
    shotLocationDetails: {
       area: string;
-      saves: number;
-      savesPercentile: number;
-      savePctg: number;
-      savePctgPercentile: number;
+      saves: number | null;
+      savesPercentile: number | null;
+      savePctg: number | null;
+      savePctgPercentile: number | null;
    }[];
 }
 
@@ -863,16 +864,20 @@ export interface EdgeGoalieSavePercentage5v5 {
 
 /** Response of `adv.goalies.saveLocation` */
 export interface EdgeGoalieShotLocation {
+   /**
+    * In an area that faced no shots, the counts and the save
+    * percentiles are null; the shots and goals percentiles are 0.
+    */
    shotLocationDetails: {
       area: string;
-      shotsAgainst: number;
-      saves: number;
-      goalsAgainst: number;
-      savePctg: number;
+      shotsAgainst: number | null;
+      saves: number | null;
+      goalsAgainst: number | null;
+      savePctg: number | null;
       shotsAgainstPercentile: number;
-      savesPercentile: number;
+      savesPercentile: number | null;
       goalsAgainstPercentile: number;
-      savePctgPercentile: number;
+      savePctgPercentile: number | null;
    }[];
    shotLocationTotals: {
       locationCode: string;
