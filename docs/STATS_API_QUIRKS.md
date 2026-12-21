@@ -149,7 +149,8 @@ The table is a workaround, kept deliberately for now (decided 2026-12-18) and me
 | The JSON must be compact, with `property` before `direction`: a space after the comma, or `{"direction":…,"property":…}`, is rejected | `SORT` | Rewrites (sends `JSON.stringify` output) |
 | A property listed twice is rejected | `SORT` | Rewrites (drops repeats) |
 | Unknown properties are rejected | `SORT` | Caller |
-| Player name columns are rejected (`skaterFullName`, `goalieFullName`, `lastName`), even though `/config` lists `skaterFullName` and `goalieFullName` as the `bios` reports' sort keys. Team `teamFullName` works | `SORT` | Caller |
+| Player name columns are rejected (`skaterFullName`, `goalieFullName`, `lastName`), even though `/config` lists `skaterFullName` and `goalieFullName` as the `bios` reports' sort keys. Team `teamFullName` works, except with `isAggregate=true` | `SORT` | Caller |
+| With `isAggregate=true`, columns the rows no longer have are rejected: `seasonId`, `teamAbbrevs`, `teamId`, `teamFullName` (also on `daysbetweengames`, whose `/config` sort key it is). Aggregated team rows have `franchiseName` instead (checked 2026-12-20: every report's aggregated rows lack these columns; the rejection was tested on the `summary` reports and `daysbetweengames`) | `SORT` | Caller |
 | Empty (`null`) values sort below every value, 0 included: first with `ASC`, last with `DESC`. `faceoffWinPct` `ASC` (2024-25 skaters) starts with the 365 players who took no faceoffs, then the 43 at exactly 0% | — | Caller |
 | Any other column of the report works, whatever `/config`'s `sortKeys` say: stats (`shots`, `plusMinus`, `savePct`), strings (`teamAbbrevs`, `positionCode`, `nationalityCode`), `seasonId`, bio columns (`birthDate`, `height`, `draftOverall`), and on per-game rows `gameId`, `gameDate`, `opponentTeamAbbrev` | — | — |
 
@@ -179,6 +180,7 @@ Seen `null` in the `summary` reports (2024-25 regular season and playoffs, 2003-
 | Endpoint | Quirk | Since |
 |---|---|---|
 | `/game` (`stats.season.getGames`) | `cayenneExp` must contain an `id=` term. Any other filter, or none, answers `ClientError: Invalid filter` | 2026-12-03 |
+| `/players` (`stats.skaters.getPlayerInfo`) | Returns at most 5 rows, whatever `limit` says (`-1` and `200` included); `total` is the full count. Page with `start` (checked 2026-12-20) | — |
 | `/leaders/{skaters,goalies}/{category}` | Takes `season=X and gameType=Y` (not `seasonId`/`gameTypeId`), as an exact match, in any order. A range answers `Leaders need a single season, e.g. season=<id>` | — |
 
 ## Response changes seen with these rules

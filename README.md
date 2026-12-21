@@ -158,7 +158,50 @@ const goalies = await stats.goalies.getStatsWithBuilder('summary', (q) => ({
 }));
 ```
 
-The [query builder guide](docs/QUERY_BUILDER_GUIDE.md) covers the builder in full.
+Reports return at most 100 rows per request. To read more, page with `start`:
+
+```ts
+const rows: stats.SkaterStats[] = [];
+let total = Infinity;
+for (let start = 0; start < total; start += 100) {
+   const page = await stats.skaters.getStats('summary', {
+      cayenneExp: 'seasonId=20242025 and gameTypeId=2',
+      sort: 'points',
+      dir: 'desc',
+      limit: 100,
+      start,
+   });
+   if (!page.success) throw page.error;
+   rows.push(...page.data.data);
+   total = page.data.total;
+}
+```
+
+For totals over several seasons, give a season range and `isAggregate`:
+
+```ts
+// Most points from 2022-23 to 2024-25, one row per player
+const threeSeasons = await stats.skaters.getStats('summary', {
+   cayenneExp: 'seasonId>=20222023 and seasonId<=20242025 and gameTypeId=2',
+   isAggregate: true,
+   sort: 'points',
+   dir: 'desc',
+   limit: 10,
+});
+```
+
+For one team, filter by `franchiseId` (`stats.misc.getFranchises()` lists them):
+
+```ts
+// Toronto's skaters. A traded player's numbers cover only the Toronto games
+const leafs = await stats.skaters.getStats('summary', {
+   cayenneExp: 'seasonId=20242025 and gameTypeId=2 and franchiseId=5',
+   sort: 'points',
+   dir: 'desc',
+});
+```
+
+The [query builder guide](docs/QUERY_BUILDER_GUIDE.md) shows what works on reports and on the other Stats API endpoints, and [which columns you can sort by](docs/QUERY_BUILDER_GUIDE.md#sort-keys).
 
 ### `reports` (game reports)
 

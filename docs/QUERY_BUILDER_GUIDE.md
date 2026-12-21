@@ -1,301 +1,265 @@
 # Cayenne Query Builder Guide
 
-## Overview
+The Stats API filters rows with Cayenne expressions such as `seasonId=20242025 and gameTypeId=2`. `CayenneQueryBuilder` writes them for you. You can also write them by hand: every `cayenneExp` below can be a plain string.
 
-The `CayenneQueryBuilder` is a fluent TypeScript API for building complex filter expressions for the NHL API's Cayenne query engine. It supports comparison operators, logical operators (AND/OR), the IN operator for multiple values, the LIKE operator for pattern matching, and logical grouping for complex filter logic.
+What you can use depends on the function you call:
 
-## Quick Start
+| Functions | Accept |
+| --- | --- |
+| Reports: `stats.{skaters,goalies,teams}.getStats*` | Conditions joined with `and`, on certain fields only. See [Reports](#reports) |
+| `stats.skaters.getPlayerInfo`, `stats.teams.getAll` | Every operator. See [Other endpoints](#other-endpoints) |
+| `stats.{skaters,goalies}.getLeaders` | Every operator, but the filter needs `season=` and `gameType=`. See [Leaders](#leaders) |
+| `stats.season.getGames` | Only filters with an `id=` term |
 
-### Basic Queries
+## Reports
 
-```typescript
-import { CayenneQueryBuilder } from "nhle-api";
-
-// Simple equality
-const query = new CayenneQueryBuilder()
-  .equals("seasonId", "20232024")
-  .equals("gameTypeId", 2)
-  .build();
-// Result: "seasonId=20232024 and gameTypeId=2"
-
-// Using OR
-const orQuery = new CayenneQueryBuilder()
-  .equals("teamId", "NYR")
-  .or()
-  .equals("teamId", "BOS")
-  .build();
-// Result: "teamId=NYR or teamId=BOS"
-```
-
-### With the `stats` API
-
-Pass the built expression as `cayenneExp`, or let `getStatsWithBuilder`
-create the builder for you.
-
-Since December 2026 the report endpoints (`getStats*`) accept only plain
-`and`-joined conditions with a season (or `gameDate` range): `or`, groups,
-`in` and `like` are rejected with `Unsupported request (OPERATOR)`, stat
-thresholds such as `gamesPlayed>10` belong in `factCayenneExp` (the report
-functions rewrite `>` and `<` there, which the endpoints reject), and
-`playerId`, `gameId` and `teamId` filters are rejected. The report functions
-reorder the conditions and turn `seasonId=X` into the range the endpoints
-require. The rest of this guide still applies to other Stats API endpoints
-that take a `cayenneExp` (e.g. `getPlayerInfo`, `getLeaders`). See
-[STATS_API_QUIRKS.md](STATS_API_QUIRKS.md) for every report rule.
+Since December 2026 the NHL accepts only a narrow kind of request on reports. The library rewrites the usual form into it (order of conditions, quotes, one-season ranges, `sort`), so this works:
 
 ```typescript
 import { stats } from "nhle-api";
 
+// Top Swedish defensemen by points, 2024-25 regular season
 const result = await stats.skaters.getStatsWithBuilder("summary", (q) => ({
-  cayenneExp: q.equals("seasonId", 20242025).equals("gameTypeId", 2).build(),
+  cayenneExp: q
+    .equals("seasonId", 20242025)
+    .equals("gameTypeId", 2)
+    .equals("positionCode", "D")
+    .equals("nationalityCode", "SWE")
+    .build(),
   sort: "points",
   dir: "desc",
   limit: 10,
 }));
 ```
 
-## Operators
+Every report request needs a season (or a date range) and a `gameTypeId` of `2` (regular season) or `3` (playoffs). The [filter fields](STATS_API_QUIRKS.md#filter-fields) that work are listed in the quirks doc.
 
-### Comparison Operators
+### Several seasons
 
-Use these for basic field comparisons:
-
-| Method                 | Example                            | Output             |
-| ---------------------- | ---------------------------------- | ------------------ |
-| `equals()`             | `.equals("teamId", "NYR")`         | `teamId=NYR`       |
-| `notEquals()`          | `.notEquals("status", "inactive")` | `status!=inactive` |
-| `lessThan()`           | `.lessThan("goals", 20)`           | `goals<20`         |
-| `greaterThan()`        | `.greaterThan("goals", 20)`        | `goals>20`         |
-| `lessThanOrEqual()`    | `.lessThanOrEqual("age", 35)`      | `age<=35`          |
-| `greaterThanOrEqual()` | `.greaterThanOrEqual("age", 25)`   | `age>=25`          |
-
-### IN Operator
-
-Match a field against multiple values:
+Give a range. You get one row per player and season, or one row per player with `isAggregate`:
 
 ```typescript
-// Multiple numeric values
-builder.in("playerId", [8476791, 8477933, 8478402]);
-// Generates: "playerId in (8476791, 8477933, 8478402)"
-
-// String values
-builder.in("teamId", ["NYR", "BOS", "TOR"]);
-// Generates: "teamId in (NYR, BOS, TOR)"
-
-// Single value
-builder.in("gameTypeId", [2]);
-// Generates: "gameTypeId in (2)"
+// Most points over the three seasons 2022-23 to 2024-25
+const result = await stats.skaters.getStatsWithBuilder("summary", (q) => ({
+  cayenneExp: q
+    .greaterThanOrEqual("seasonId", 20222023)
+    .lessThanOrEqual("seasonId", 20242025)
+    .equals("gameTypeId", 2)
+    .build(),
+  isAggregate: true,
+  sort: "points",
+  dir: "desc",
+  limit: 10,
+}));
 ```
 
-**Note:** The IN operator requires at least one value; an empty array will throw an error.
+### One team
 
-### LIKE Operator
-
-Pattern matching with wildcard support (`%`):
+Filter by `franchiseId`; `teamId` is rejected. `stats.misc.getFranchises()` lists the ids.
 
 ```typescript
-// Match containing text
-builder.like("playerName", "%McDavid%");
-// Generates: "playerName like '%McDavid%'"
-
-// Match starting with text
-builder.like("firstName", "Connor%");
-// Generates: "firstName like 'Connor%'"
-
-// Match ending with text
-builder.like("teamName", "%Rangers");
-// Generates: "teamName like '%Rangers'"
+// Toronto's skaters in 2024-25
+const result = await stats.skaters.getStatsWithBuilder("summary", (q) => ({
+  cayenneExp: q
+    .equals("seasonId", 20242025)
+    .equals("gameTypeId", 2)
+    .equals("franchiseId", 5)
+    .build(),
+  sort: "points",
+  dir: "desc",
+}));
 ```
 
-### Logical Operators (AND/OR)
+A traded player's numbers cover only the games for that franchise, though `teamAbbrevs` still lists every team of the season (`"PHI,TOR"`).
 
-Control how conditions are combined:
+### Stat thresholds
+
+Stats such as `goals` go in `factCayenneExp`, not `cayenneExp`. Build it with a second builder, or write it by hand:
 
 ```typescript
-// AND is default (explicit)
-builder.equals("seasonId", "20232024").and().equals("gameTypeId", 2).build();
-// Generates: "seasonId=20232024 and gameTypeId=2"
+import { CayenneQueryBuilder, stats } from "nhle-api";
 
-// OR operator
-builder.equals("status", "active").or().equals("status", "pending").build();
-// Generates: "status=active or status=pending"
-
-// Mixing AND and OR
-builder
-  .equals("seasonId", "20232024")
-  .and()
-  .equals("gameTypeId", 2)
-  .or()
-  .equals("status", "archived")
-  .build();
-// Generates: "seasonId=20232024 and gameTypeId=2 or status=archived"
+// Skaters with more than 30 goals and at least 50 assists
+const result = await stats.skaters.getStats("summary", {
+  cayenneExp: "seasonId=20242025 and gameTypeId=2",
+  factCayenneExp: new CayenneQueryBuilder()
+    .greaterThan("goals", 30)
+    .greaterThanOrEqual("assists", 50)
+    .build(),
+  sort: "points",
+  dir: "desc",
+});
 ```
 
-### Grouping with Parentheses
+### Single games by date
 
-Use grouping to control operator precedence:
+With `isGame: true` you get one row per player and game, and can filter by date instead of season. The API is strict about how dates are written, so copy this form, including the ` 23:59:59`:
 
 ```typescript
-// Simple grouping: x AND (y OR z)
-builder
-  .equals("seasonId", "20232024")
-  .and()
-  .group()
-  .equals("teamId", "NYR")
-  .or()
-  .equals("teamId", "BOS")
-  .endGroup()
-  .build();
-// Generates: "seasonId=20232024 and (teamId=NYR or teamId=BOS)"
-
-// Nested groups
-builder
-  .group()
-  .equals("teamId", "NYR")
-  .or()
-  .equals("teamId", "BOS")
-  .endGroup()
-  .and()
-  .group()
-  .greaterThan("goals", 20)
-  .or()
-  .greaterThan("assists", 40)
-  .endGroup()
-  .build();
-// Generates: "(teamId=NYR or teamId=BOS) and (goals>20 or assists>40)"
+// Best single games, December 1-7, 2024
+const result = await stats.skaters.getStatsWithBuilder("summary", (q) => ({
+  cayenneExp: q
+    .raw('gameDate>="2024-12-01"')
+    .raw('gameDate<="2024-12-07 23:59:59"')
+    .equals("gameTypeId", 2)
+    .build(),
+  isGame: true,
+  sort: "points",
+  dir: "desc",
+  limit: 10,
+}));
 ```
 
-**Important:** Always call `endGroup()` to close each opened group. An unclosed group will throw an error when `build()` is called.
+### What reports reject
 
-### Raw Conditions
+These fail with `ClientError: Unsupported request (<RULE>)`:
 
-For cases where the builder doesn't provide a method, or for a more concise way to express subexpressions, use raw conditions:
+| Rejected | Do this instead |
+| --- | --- |
+| `or()`, `group()`, `in()` | One request per value. All forwards take three: `positionCode` `C`, `L` and `R` |
+| `like()`, `notEquals()` | Filter the rows yourself |
+| `teamId` | `franchiseId` |
+| `playerId`, `gameId` | Filter the rows yourself. For one player, `gc.player.landing(playerId)` has career and season stats |
+| Stats in `cayenneExp` (`goals>20`) | `factCayenneExp` |
+| `limit` over 100, or `limit: -1` | Page with `start`; see the [README](../README.md#stats-stats-api) |
+
+The rule named in the error can mislead: `or`, groups and `in` next to `seasonId=20242025` give `(SEASON)`, because the library sends those expressions as written.
+
+[STATS_API_QUIRKS.md](STATS_API_QUIRKS.md) has every rule and its error.
+
+### Sort keys
+
+`sort` takes any column of the rows you get back, stats and text alike, with two exceptions:
+
+- **Player names are rejected**: `skaterFullName`, `goalieFullName` and `lastName`. That includes the `bios` reports, although `stats.misc.getConfig()` lists the name as their sort key. Sort `bios` by another column, such as `birthDate`, or sort the names yourself.
+- **With `isAggregate: true`** the rows have no `seasonId`, `teamAbbrevs`, `teamId` or `teamFullName`, so those are rejected too. Team reports have `franchiseName` instead. `daysbetweengames` lists `teamFullName` as a sort key, but it fails here.
+
+The `sortKeys` in `getConfig()` are only nhl.com's defaults, not the full list. A key that isn't allowed fails with `Unsupported request (SORT)`.
 
 ```typescript
-builder
-  .equals("seasonId", "20232024")
-  .and()
-  .raw("(gamesPlayed>10 or toi>200)")
-  .build();
-// Generates: "seasonId=20232024 and (gamesPlayed>10 or toi>200)"
+// Youngest skaters of 2024-25
+const result = await stats.skaters.getStats("bios", {
+  cayenneExp: "seasonId=20242025 and gameTypeId=2",
+  sort: "birthDate",
+  dir: "desc",
+  limit: 10,
+});
 ```
 
-## Complex Examples
-
-### Player Filter with Multiple Criteria
-
-Find players from specific teams in a season with high stats:
+To sort by more than one column, pass a JSON array. `dir` is ignored then:
 
 ```typescript
-const query = new CayenneQueryBuilder()
-  .equals("seasonId", "20232024")
-  .and()
-  .group()
-  .in("teamId", ["NYR", "BOS", "TOR"])
-  .and()
-  .group()
-  .greaterThan("goals", 20)
-  .or()
-  .greaterThan("assists", 40)
-  .endGroup()
-  .endGroup()
-  .build();
-
-// Result: "seasonId=20232024 and (teamId in (NYR, BOS, TOR) and (goals>20 or assists>40))"
+// Most goals, ties broken by assists
+const result = await stats.skaters.getStats("summary", {
+  cayenneExp: "seasonId=20242025 and gameTypeId=2",
+  sort: JSON.stringify([
+    { property: "goals", direction: "DESC" },
+    { property: "assists", direction: "DESC" },
+  ]),
+  limit: 10,
+});
 ```
 
-### Multiple Conditions with Grouping
+## Other endpoints
 
-Find active players OR archived players with high points:
+`getPlayerInfo` and `getAll` take every operator. Nothing is rewritten here, so **put quotes around text values yourself**, inside the string: `equals("lastName", "McDavid")` fails with `Invalid path 'McDavid'`. `like()` adds its own quotes.
 
 ```typescript
-const query = new CayenneQueryBuilder()
-  .group()
-  .equals("status", "active")
-  .and()
-  .greaterThan("points", 50)
-  .endGroup()
-  .or()
-  .equals("status", "archived")
-  .build();
+import { CayenneQueryBuilder, stats } from "nhle-api";
 
-// Result: "(status=active and points>50) or status=archived"
+const q = () => new CayenneQueryBuilder();
+
+// Everyone named McDavid
+await stats.skaters.getPlayerInfo({
+  cayenneExp: q().equals("lastName", '"McDavid"').build(),
+});
+// lastName="McDavid"
+
+// Several players by id
+await stats.skaters.getPlayerInfo({
+  cayenneExp: q().in("id", [8478402, 8477934, 8479318]).build(),
+});
+// id in (8478402, 8477934, 8479318)
+
+// Several teams by abbreviation
+await stats.teams.getAll({
+  cayenneExp: q().in("triCode", ['"NYR"', '"BOS"', '"TOR"']).build(),
+});
+// triCode in ("NYR", "BOS", "TOR")
+
+// Names starting with "New York" (% matches anything)
+await stats.teams.getAll({
+  cayenneExp: q().like("fullName", "New York%").build(),
+});
+// fullName like 'New York%'
+
+// Toronto's centers and defensemen
+await stats.skaters.getPlayerInfo({
+  cayenneExp: q()
+    .equals("currentTeamId", 10)
+    .group()
+    .equals("positionCode", '"C"')
+    .or()
+    .equals("positionCode", '"D"')
+    .endGroup()
+    .build(),
+});
+// currentTeamId=10 and (positionCode="C" or positionCode="D")
 ```
 
-### Combining IN and LIKE
+`getPlayerInfo` returns at most 5 rows per request, whatever `limit` you pass. `total` is the full count; read the rest with `start: 5`, `start: 10` and so on, with a `sort` (such as `"id"`) to keep the order fixed.
 
-Find specific players or players matching a name pattern:
+### Leaders
+
+Leaders use other field names than reports: `season` and `gameType`, both exact. Fields of the player and team take a prefix:
 
 ```typescript
-const query = new CayenneQueryBuilder()
-  .equals("seasonId", "20232024")
-  .and()
-  .group()
-  .in("playerId", [8476791, 8477933])
-  .or()
-  .like("playerName", "%McDavid%")
-  .endGroup()
-  .build();
-
-// Result: "seasonId=20232024 and (playerId in (8476791, 8477933) or playerName like '%McDavid%')"
+// Top-scoring defensemen, 2024-25 regular season
+const result = await stats.skaters.getLeaders("points", {
+  cayenneExp: new CayenneQueryBuilder()
+    .equals("season", 20242025)
+    .equals("gameType", 2)
+    .equals("player.positionCode", '"D"')
+    .build(),
+});
 ```
 
-## API Reference
+## Combining conditions
 
-### Methods
-
-| Method                 | Signature                                       | Returns  |
-| ---------------------- | ----------------------------------------------- | -------- |
-| `equals()`             | `(field: string, value: string \| number)`      | `this`   |
-| `notEquals()`          | `(field: string, value: string \| number)`      | `this`   |
-| `lessThan()`           | `(field: string, value: number)`                | `this`   |
-| `greaterThan()`        | `(field: string, value: number)`                | `this`   |
-| `lessThanOrEqual()`    | `(field: string, value: number)`                | `this`   |
-| `greaterThanOrEqual()` | `(field: string, value: number)`                | `this`   |
-| `in()`                 | `(field: string, values: (string \| number)[])` | `this`   |
-| `like()`               | `(field: string, pattern: string)`              | `this`   |
-| `and()`                | `()`                                            | `this`   |
-| `or()`                 | `()`                                            | `this`   |
-| `group()`              | `()`                                            | `this`   |
-| `endGroup()`           | `()`                                            | `this`   |
-| `raw()`                | `(condition: string)`                           | `this`   |
-| `build()`              | `()`                                            | `string` |
-| `clear()`              | `()`                                            | `this`   |
-| `count()`              | `()`                                            | `number` |
-
-## Error Handling
-
-The builder validates your queries and provides clear error messages:
+Conditions are joined with `and` unless you say otherwise. `or()` stays in effect until you call `and()` or close the group it is in:
 
 ```typescript
-// Error: Unclosed group
-builder.equals("field1", "value1").group().equals("field2", "value2");
-// throws: "Cannot build: 1 group(s) still open. Call endGroup() to close them."
+q().equals("a", 1).or().equals("b", 2).equals("c", 3).build();
+// a=1 or b=2 or c=3
 
-// Error: endGroup without matching group
-builder.equals("field1", "value1").endGroup();
-// throws: "Cannot end group: no open group found"
-
-// Error: Empty IN array
-builder.in("teamId", []);
-// throws: Error (IN operator requires at least one value)
+q().equals("a", 1).group().equals("b", 2).or().equals("c", 3).endGroup().equals("d", 4).build();
+// a=1 and (b=2 or c=3) and d=4
 ```
 
-## Features
+Without groups, `and` binds tighter than `or`: `a=1 or b=2 and c=3` means `a=1 or (b=2 and c=3)`.
 
-✅ **Fluent API** - Method chaining for readable query construction  
-✅ **Type-safe** - Full TypeScript support  
-✅ **Logical Grouping** - Support for parentheses and operator precedence  
-✅ **Multiple Operators** - IN, LIKE, AND, OR, and comparison operators  
-✅ **Nested Groups** - Support for complex nested logical expressions  
-✅ **Error Handling** - Comprehensive validation and clear error messages  
-✅ **Backward Compatible** - Default AND operator between conditions  
-✅ **Fully Tested** - 47 comprehensive unit tests
+Use a new builder for each query.
 
-## Notes
+## Methods
 
-- The default logical operator between conditions is **AND**
-- Comparison operators use specific methods for clarity (not chainable raw strings)
-- The builder is immutable when `build()` is called; call `clear()` to reset and reuse
-- GROUP operations work seamlessly with all other operators
-- For complex mathematical expressions, use the `raw()` method
+| Method | Example | Output | Reports |
+| --- | --- | --- | --- |
+| `equals(field, value)` | `.equals("gameTypeId", 2)` | `gameTypeId=2` | yes |
+| `greaterThanOrEqual(field, number)` | `.greaterThanOrEqual("seasonId", 20222023)` | `seasonId>=20222023` | `seasonId`, and `factCayenneExp` |
+| `lessThanOrEqual(field, number)` | `.lessThanOrEqual("seasonId", 20242025)` | `seasonId<=20242025` | `seasonId`, and `factCayenneExp` |
+| `greaterThan(field, number)` | `.greaterThan("goals", 30)` | `goals>30` | `factCayenneExp` only |
+| `lessThan(field, number)` | `.lessThan("goals", 30)` | `goals<30` | `factCayenneExp` only |
+| `notEquals(field, value)` | `.notEquals("id", 10)` | `id!=10` | no |
+| `in(field, values)` | `.in("id", [6, 10])` | `id in (6, 10)` | no |
+| `like(field, pattern)` | `.like("fullName", "New York%")` | `fullName like 'New York%'` | no |
+| `or()`, `group()`, `endGroup()` | see [above](#combining-conditions) | | no |
+| `and()` | | | yes |
+| `raw(condition)` | `.raw('gameDate>="2024-12-01"')` | as written | if the condition is allowed |
+
+`build()` returns the expression, `count()` the number of top-level conditions, and `clear()` removes the conditions.
+
+The builder throws an `Error` when used wrongly:
+
+- `in()` with an empty list: `IN condition requires at least one value`
+- `endGroup()` without a `group()`: `Cannot end group: no open group found`
+- `build()` with a group still open: `Cannot build: 1 group(s) still open. Call endGroup() to close them.`
