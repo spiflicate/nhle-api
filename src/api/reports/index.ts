@@ -857,7 +857,11 @@ export async function playingRoster(
  * gives the client's error (NotFoundError). An unreadable row or an
  * unmapped or ambiguous sweater number gives a ParseError. Figures the
  * report prints that contradict each other (a total that isn't the sum of
- * its rows) are returned as printed and listed in `warnings`.
+ * its rows, or a cell with more goals than shots) are returned as printed
+ * and listed in `warnings`. In reports mostly of 2019-20 to 2022-23 (rarely
+ * later) a player's per-strength totals can include a shot the period rows
+ * print in a strength cell but not in their total, so they can exceed
+ * `total.total`; `warnings` names those rows.
  *
  * @example
  * const result = await reports.shotSummary(2026020494);
