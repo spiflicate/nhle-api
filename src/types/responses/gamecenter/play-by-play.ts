@@ -1,13 +1,16 @@
-import type { TeamAbbrev } from '../../types.ts';
 import type {
    DefendingSide,
    EventTypeDescKey,
+   GameClock,
+   GameOutcome,
    GameScheduleState,
+   GameSituation,
    GameState,
    LocalizedText,
+   NamedTeam,
    PenaltyDescKey,
    PenaltyTypeCode,
-   PeriodType,
+   PeriodDescriptor,
    PositionCode,
    Reason,
    ShotType,
@@ -35,7 +38,7 @@ export interface GamecenterPlayByPlay {
    homeTeam: Team;
    shootoutInUse: boolean;
    otInUse: boolean;
-   clock: Clock;
+   clock: GameClock;
    displayPeriod: number;
    maxPeriods: number;
    gameOutcome?: GameOutcome;
@@ -43,40 +46,17 @@ export interface GamecenterPlayByPlay {
    rosterSpots: RosterSpot[];
    regPeriods: number;
    summary?: Summary;
-   situation?: Situation;
+   situation?: GameSituation;
 }
 
-interface Team {
-   id: number;
-   commonName: LocalizedText;
-   abbrev: TeamAbbrev;
+interface Team extends NamedTeam {
    score: number;
    sog?: number;
    logo: string;
    darkLogo: string;
-   placeName: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
    radioLink?: string;
    /** French-language radio stream, for teams that have one */
    radioLinkFr?: string;
-}
-
-interface Clock {
-   timeRemaining: string;
-   secondsRemaining: number;
-   running: boolean;
-   inIntermission: boolean;
-}
-
-interface GameOutcome {
-   lastPeriodType: PeriodType;
-   otPeriods?: number;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
 }
 
 interface Event {
@@ -143,20 +123,6 @@ interface RosterSpot {
    sweaterNumber: number;
    positionCode: PositionCode;
    headshot: string;
-}
-
-interface Situation {
-   homeTeam: Team;
-   awayTeam: Team;
-   situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
-}
-
-interface Team {
-   abbrev: TeamAbbrev;
-   strength: number;
-   situationDescriptions?: string[];
 }
 
 interface Summary {

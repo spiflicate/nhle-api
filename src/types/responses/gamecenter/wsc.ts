@@ -1,15 +1,17 @@
 import type {
    DefendingSide,
    EventTypeDescKey,
+   GameClock,
    GameState,
    GoalModifier,
    LocalizedText,
    PenaltyTypeCode,
-   PeriodType,
+   PeriodDescriptor,
    PositionCode,
    Reason,
    ShotType,
    Strength,
+   TeamBase,
    TvBroadcast,
    UTCOffset,
    ZoneCode,
@@ -42,13 +44,11 @@ export interface WSCGameStory {
    preGameMatchup?: PreGameMatchup;
    summary?: Summary;
    periodDescriptor?: PeriodDescriptor;
-   clock?: Clock;
+   clock?: GameClock;
 }
 
-interface Team {
-   id: number;
+interface Team extends TeamBase {
    name: LocalizedText;
-   abbrev: string;
    placeName: LocalizedText;
    logo: string;
    record?: string;
@@ -57,19 +57,6 @@ interface Team {
    radioLink?: string;
    /** French-language radio stream, for teams that have one */
    radioLinkFr?: string;
-}
-
-interface Clock {
-   timeRemaining: string;
-   secondsRemaining: number;
-   running: boolean;
-   inIntermission: boolean;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
 }
 
 interface PreGameMatchup {

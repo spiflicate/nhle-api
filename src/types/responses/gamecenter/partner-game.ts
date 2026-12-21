@@ -1,4 +1,4 @@
-import type { LocalizedText } from './common.ts';
+import type { LocalizedText, TeamBase } from './common.ts';
 
 export interface PartnerGameInfo {
    currentOddsDate: string;
@@ -26,10 +26,8 @@ interface Game {
    awayTeam: Team;
 }
 
-interface Team {
-   id: number;
+interface Team extends TeamBase {
    name: LocalizedText;
-   abbrev: string;
    logo: string;
    odds: Odd[];
 }

@@ -1,12 +1,15 @@
 import type { TeamAbbrev } from '#/types/types.ts';
 import type {
    DefendingSide,
+   GameClock,
    GameScheduleState,
+   GameSituation,
    GameState,
    GoalModifier,
    LocalizedText,
+   NamedTeam,
    PenaltyTypeCode,
-   PeriodType,
+   PeriodDescriptor,
    PositionCode,
    ShotType,
    Strength,
@@ -38,19 +41,14 @@ export interface GamecenterLanding {
    otInUse: boolean;
    tiesInUse: boolean;
    summary?: Summary;
-   clock?: Clock;
+   clock?: GameClock;
    ticketsLink?: string;
    ticketsLinkFr?: string;
    matchup?: Matchup;
-   situation?: Situation;
+   situation?: GameSituation;
 }
 
-interface LandingTeam {
-   id: number;
-   commonName: LocalizedText;
-   abbrev: TeamAbbrev;
-   placeName: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
+interface LandingTeam extends NamedTeam {
    score?: number;
    sog?: number;
    logo: string;
@@ -59,13 +57,6 @@ interface LandingTeam {
    radioLink?: string;
    /** French-language radio stream, for teams that have one */
    radioLinkFr?: string;
-}
-
-interface Clock {
-   timeRemaining: string;
-   secondsRemaining: number;
-   running: boolean;
-   inIntermission: boolean;
 }
 
 interface Matchup {
@@ -188,26 +179,6 @@ interface Skater {
    powerPlayGoals?: number;
    blockedShots?: number;
    hits?: number;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
-}
-
-interface Situation {
-   homeTeam: SituationTeam;
-   awayTeam: SituationTeam;
-   situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
-}
-
-interface SituationTeam {
-   abbrev: string;
-   situationDescriptions?: string[];
-   strength: number;
 }
 
 interface Summary {

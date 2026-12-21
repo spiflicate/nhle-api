@@ -1,11 +1,12 @@
-import type { TeamAbbrev } from '../../types.ts';
 import type {
    DayAbbrev,
+   GameOutcome,
    GameScheduleState,
    GameState,
    HexColorCode,
    LocalizedText,
-   PeriodType,
+   NamedTeam,
+   PeriodDescriptor,
    TvBroadcast,
    UTCOffset,
 } from './common.ts';
@@ -43,8 +44,8 @@ interface Game {
    gameState: GameState;
    gameScheduleState: GameScheduleState;
    tvBroadcasts: TvBroadcast[];
-   awayTeam: Team;
-   homeTeam: Team;
+   awayTeam: AwayTeam;
+   homeTeam: HomeTeam;
    periodDescriptor: PeriodDescriptor;
    ticketsLink?: string;
    ticketsLinkFr?: string;
@@ -58,33 +59,25 @@ interface Game {
    condensedGameFr?: string;
 }
 
-interface Team {
-   id: number;
-   commonName: LocalizedText;
-   placeName: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
-   abbrev: TeamAbbrev;
+interface Team extends NamedTeam {
    logo: string;
    darkLogo: string;
-   awaySplitSquad: boolean;
    radioLink?: string;
    odds?: Odd[];
    score?: number;
 }
 
+interface AwayTeam extends Team {
+   awaySplitSquad: boolean;
+}
+
+interface HomeTeam extends Team {
+   homeSplitSquad: boolean;
+}
+
 interface Odd {
    providerId: number;
    value: string;
-}
-
-interface GameOutcome {
-   lastPeriodType: PeriodType;
-}
-
-interface PeriodDescriptor {
-   number: number;
-   periodType: PeriodType;
-   maxRegulationPeriods: number;
 }
 
 interface WinningGoalScorer {
@@ -118,14 +111,9 @@ export interface ScheduleCalendar {
    teams: CalendarTeam[];
 }
 
-interface CalendarTeam {
-   id: number;
+interface CalendarTeam extends NamedTeam {
    seasonId: number;
-   commonName: LocalizedText;
-   abbrev: string;
    name: LocalizedText;
-   placeNameWithPreposition: LocalizedText;
-   placeName: LocalizedText;
    logo: string;
    darkLogo: string;
    french: boolean;

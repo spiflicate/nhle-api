@@ -20,6 +20,28 @@
          "preset": "recommended"
       }
    },
+   "overrides": [
+      {
+         "includes": ["src/types/**"],
+         "linter": {
+            "rules": {
+               "style": {
+                  "noRestrictedImports": {
+                     "level": "error",
+                     "options": {
+                        "patterns": [
+                           {
+                              "group": ["./**/*.js", "../**/*.js"],
+                              "message": "Import type files with the .ts extension."
+                           }
+                        ]
+                     }
+                  }
+               }
+            }
+         }
+      }
+   ],
    "javascript": {
       "formatter": {
          "quoteStyle": "single"
