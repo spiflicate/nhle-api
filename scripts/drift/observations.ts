@@ -24,7 +24,7 @@ import {
    writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { parentOf, type Shape } from './shape.ts';
+import { isExpected, type Shape } from './shape.ts';
 
 /** How one check fared in one run */
 export interface CheckObservation {
@@ -111,13 +111,15 @@ export interface PathStats {
    path: string;
    /** Runs the path was in */
    seen: number;
-   /** Runs that could have had it: its parent was there (every run with data, for `$`) */
+   /** Runs it was in or missing from (`isExpected`), so not those where its list was empty */
    of: number;
    /** Runs in which it was null at least once */
    null: number;
    /** Dates (YYYY-MM-DD) */
    firstSeen: string;
    lastSeen: string;
+   /** Last run counted in `of` */
+   lastExpected: string;
 }
 
 export interface CheckHistory {
@@ -145,7 +147,7 @@ export function checkHistory(
    let count = 0;
    let volatile = false;
    let lastData: string | undefined;
-   let withData = 0;
+   const withData: { day: string; shape: Shape }[] = [];
    for (const run of runs) {
       const o = run.checks[check];
       if (!o) continue;
@@ -155,8 +157,8 @@ export function checkHistory(
       const shape = o.shape === undefined ? undefined : shapes.get(o.shape);
       if (!shape || o.shape === undefined) continue;
       ids.add(o.shape);
-      withData++;
       const day = run.at.slice(0, 10);
+      withData.push({ day, shape });
       lastData = day;
       for (const [path, kinds] of Object.entries(shape)) {
          const s = stats.get(path) ?? {
@@ -166,6 +168,7 @@ export function checkHistory(
             null: 0,
             firstSeen: day,
             lastSeen: day,
+            lastExpected: day,
          };
          s.seen++;
          if (kinds.split('|').includes('null')) s.null++;
@@ -173,11 +176,12 @@ export function checkHistory(
          stats.set(path, s);
       }
    }
-   // A path could only be present in runs where its parent was
    for (const s of stats.values()) {
-      const parent = parentOf(s.path);
-      s.of =
-         parent === undefined ? withData : (stats.get(parent)?.seen ?? 0);
+      for (const { day, shape } of withData) {
+         if (!(s.path in shape) && !isExpected(s.path, shape)) continue;
+         s.of++;
+         s.lastExpected = day;
+      }
    }
    return {
       check,
