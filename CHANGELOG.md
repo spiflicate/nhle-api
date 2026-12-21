@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `otPeriods` is declared (optional) on every `periodDescriptor` and `gameOutcome`; the API sends it for some overtime games (#77)
 - `gc.score`: `teamLeaders`, `ticketsLink`, `ticketsLinkFr` and each team's `record` and `odds` are optional. The API leaves them out once a game starts, so `game.teamLeaders.map(...)` compiled and then threw. Code reading them needs a check under `strict` (#88)
 - `goalModifier` can also be `'penalty-shot'`, `'own-goal'` or `'own-goal-empty-net'`, in `gc.game.landing`, `gc.game.wsc` and `gc.game.pptReplay`. A `switch` meant to cover every value needs the new cases (#88)
+- `situation.timeRemaining` and `situation.secondsRemaining` are optional, in `gc.score`, `gc.scoreboard` and `gc.game.{boxscore,landing,playByPlay,reports}`. The API leaves them out during an intermission when a power play carries over to the next period. Code reading them needs a check under `strict` (#88)
 
 ### Fixed
 

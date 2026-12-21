@@ -231,8 +231,10 @@ export interface GameSituation {
    homeTeam: GameSituationTeam;
    awayTeam: GameSituationTeam;
    situationCode: string;
-   timeRemaining: string;
-   secondsRemaining: number;
+   /** Missing during an intermission, when a power play carries over */
+   timeRemaining?: string;
+   /** Missing during an intermission, when a power play carries over */
+   secondsRemaining?: number;
 }
 
 /** One team's side of a `GameSituation`. */

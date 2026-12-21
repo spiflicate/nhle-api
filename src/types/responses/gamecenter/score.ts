@@ -33,7 +33,8 @@ export interface Score {
 interface DaySpecialEvent {
    parentId: number;
    name: LocalizedText;
-   logo: {
+   /** Missing for some events */
+   logo?: {
       light: LocalizedText;
       dark: LocalizedText;
    };
