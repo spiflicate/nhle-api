@@ -17,7 +17,7 @@ import { scorePaths as p } from './paths.ts';
 
 /**
  * Get scores for a specific date
- * @param date - Date to get scores for (Date object or ISO date string 'YYYY-MM-DD'). Defaults to current date
+ * @param date - Date to get scores for (Date object or string 'YYYY-MM-DD'). Defaults to current date
  * @returns Promise resolving to all game scores for the specified date
  * @example
  * ```ts
@@ -83,7 +83,7 @@ scoreboard.team = async (
 
 /**
  * Get scoreboard data for a specific date
- * @param date - Date to get scoreboard data for (Date object or ISO date string 'YYYY-MM-DD')
+ * @param date - Date to get scoreboard data for (Date object or string 'YYYY-MM-DD')
  * @returns Promise resolving to scoreboard data for the specified date
  * @example
  * ```ts

@@ -44,7 +44,8 @@ export type DraftRound = typeof T.DraftRound.inferIn;
  */
 export type EventId = typeof T.EventId.inferIn;
 /**
- * Represents a valid NHL date in the format YYYY-MM-DD
+ * Represents a valid NHL date: a string in the format YYYY-MM-DD, used as
+ * written, or a Date, which gives the NHL date at that moment
  */
 export type NHLDate = typeof T.NHLDate.inferIn;
 /**

@@ -2,19 +2,28 @@
  * NHL season and date utilities.
  *
  * These helpers define the calendar semantics used by NHL API parameters.
- * Calendar values are evaluated in the NHL's eastern time zone
- * (`America/New_York`), regardless of the process's local time zone. Use
- * `getDate` and `getMonth` when converting `Date` values for API calls.
+ * Calendar values are evaluated in Pacific time ({@link NHL_TIMEZONE}),
+ * regardless of the process's local time zone. Use `getNHLDate` and
+ * `getNHLMonth` when converting `Date` values for API calls.
  */
 
-/** Canonical timezone for NHL calendar dates and API date parameters. */
-export const NHL_TIMEZONE = 'America/New_York';
+/**
+ * Time zone that decides which NHL date a moment belongs to.
+ *
+ * The NHL lists a game under one date, even when it runs past midnight in
+ * the East. Late games are over by midnight Pacific, so the date changes
+ * between one night's games and the next day's. In the East it would change
+ * while games are still being played.
+ */
+export const NHL_TIMEZONE = 'America/Los_Angeles';
 
 /**
- * Formats a date as the NHL API's `YYYY-MM-DD` calendar parameter.
+ * Returns the NHL date (`YYYY-MM-DD`) at a moment, wherever the caller is.
  *
- * The calendar date is resolved in {@link NHL_TIMEZONE}, not UTC.
- * @param date - A valid date to format.
+ * The date is resolved in {@link NHL_TIMEZONE}, not UTC or local time, so
+ * midnight in a zone east of it, such as `new Date(2024, 0, 5)` in Toronto,
+ * gives the day before. For a chosen day, use the string `'2024-01-05'`.
+ * @param date - The moment, such as `new Date()` for now.
  * @returns The date formatted as `YYYY-MM-DD`.
  * @throws RangeError If `date` is invalid.
  */
@@ -26,7 +35,7 @@ export const getNHLDate = (date: Date): string =>
       day: '2-digit',
    }).format(date);
 /**
- * Returns the current date as `YYYY-MM-DD` in the NHL eastern time zone.
+ * Returns the NHL date now, as `YYYY-MM-DD`. It changes at midnight Pacific.
  * @returns The current date formatted as `YYYY-MM-DD`.
  */
 export const getCurrentNHLDate = (): string => getNHLDate(new Date());
@@ -48,13 +57,13 @@ export const getNHLMonth = (date: Date): string => {
 };
 
 /**
- * Returns the current month as `YYYY-MM` in the NHL eastern time zone.
+ * Returns the current month as `YYYY-MM` in {@link NHL_TIMEZONE}.
  * @returns The current month formatted as `YYYY-MM`.
  */
 export const getCurrentNHLMonth = (): string => getNHLMonth(new Date());
 
 /**
- * Formats a date as `YYYY` in the NHL eastern time zone.
+ * Formats a date as `YYYY` in {@link NHL_TIMEZONE}.
  * @param date - A valid date to format.
  * @returns The year formatted as `YYYY`.
  * @throws RangeError If `date` is invalid.
@@ -65,7 +74,7 @@ export const getYear = (date: Date): string =>
       year: 'numeric',
    }).format(date);
 /**
- * Returns the current year as `YYYY` in the NHL eastern time zone.
+ * Returns the current year as `YYYY` in {@link NHL_TIMEZONE}.
  * @returns The current year formatted as `YYYY`.
  */
 export const getCurrentNHLYear = (): string => getYear(new Date());
@@ -98,7 +107,7 @@ export const getSeason = (date: string | Date): string => {
    return `${year}${parseInt(year, 10) + 1}`;
 };
 /**
- * Returns the current NHL season as `yyyyYYYY` in the NHL eastern time zone.
+ * Returns the current NHL season as `yyyyYYYY` in {@link NHL_TIMEZONE}.
  * @returns The current season formatted as `yyyyYYYY`.
  */
 export const getCurrentSeason = (): string => getSeason(new Date());

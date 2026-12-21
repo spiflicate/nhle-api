@@ -1,13 +1,10 @@
 import type { GamecenterReports } from '#/index.ts';
 import { gc } from '#/index.ts';
+import { getCurrentNHLDate } from '#/utils/date.ts';
 
 async function findReportsFromDate() {
-   // Get date string for today in YYYY-MM-DD format in PST timezone
-   const currentDate = new Date().toLocaleDateString('en-CA', {
-      timeZone: 'America/Los_Angeles',
-   });
    const schedule = await gc.game
-      .schedule(currentDate)
+      .schedule(getCurrentNHLDate())
       .then((res) => (res.success ? res.data : null));
    const gameIds = schedule
       ? schedule.gameWeek[0]?.games.map((game) => game.id)
