@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gc.game.officialReport.toiShift(gameId, team)` for the JSON time-on-ice report nhl.com's report pages use (`official-report/{gameId}/{team}/toi-shift`), typed as `OfficialReportTOIShift`: each player's shifts, goal and penalty markers, and time on ice by period and strength, with NHL player IDs. Shifts from 2009-10 on
 - Types for the shapes many responses share are exported, so they can be named: `PeriodDescriptor`, `PeriodType`, `GameOutcome`, `GameClock`, `GameSituation`, `GameSituationTeam`, `SeriesStatus`, `SpecialEvent`, `TeamBase` (`id` and `abbrev`) and `NamedTeam` (`TeamBase` with the team's names). One endpoint's `periodDescriptor` or `clock` now fits code typed for another's (#77)
 - `gc.score` results declare the fields the API sends once a game starts: `period`, `periodDescriptor`, `clock`, `goals`, `gameOutcome` (with `tie`), the recap and condensed game links, and each team's `score` and `sog`. Also `seriesStatus` and `seriesUrl` on playoff games, and `specialEvent` (#88)
+- `gc.team.schedule.*` results declare the rest of what the API sends: `nextSeason` on `season`, `calendarUrlFr` on `month` and `week`, and `howToWatch` and `howToWatchFr` on all three. All are optional: `nextSeason` is missing for the latest season, and only some teams have the others (#95)
 
 ### Changed
 
