@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gc.score`: `teamLeaders`, `ticketsLink`, `ticketsLinkFr` and each team's `record` and `odds` are optional. The API leaves them out once a game starts, so `game.teamLeaders.map(...)` compiled and then threw. Code reading them needs a check under `strict` (#88)
 - `goalModifier` can also be `'penalty-shot'`, `'own-goal'` or `'own-goal-empty-net'`, in `gc.game.landing`, `gc.game.wsc` and `gc.game.pptReplay`. A `switch` meant to cover every value needs the new cases (#88)
 - `situation.timeRemaining` and `situation.secondsRemaining` are optional, in `gc.score`, `gc.scoreboard` and `gc.game.{boxscore,landing,playByPlay,reports}`. The API leaves them out during an intermission when a power play carries over to the next period. Code reading them needs a check under `strict` (#88)
+- Functions that take a date reject shortened dates: `'2024'` and `'2024-01'` used to be read as `2024-01-01`, and now fail with a `ValidationError`. Pass `YYYY-MM-DD`, a full ISO timestamp or a `Date`. This covers `gc.team.standings`, `gc.team.schedule.week`, `gc.score`, `gc.scoreboard.date` and `gc.game.{schedule,scheduleCalendar,networkTVSchedule}`. `gc.team.schedule.month` still takes `YYYY-MM`, and functions that take a year still take `YYYY` (#93)
 
 ### Fixed
 
@@ -36,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `ValidationError` for an invalid team abbreviation says what is expected and quotes the argument as passed: `must be a valid NHL team abbreviation, e.g. TOR (was "utah")`. It used to list all 59 codes (#80) and, since abbreviations are accepted in any case, quote the upper-cased value (#81)
 - The `ValidationError` for an invalid game ID, season, year, event ID or player ID says what is expected and quotes the argument as passed: `must be a positive integer representing an NHL game ID (was "2024029999")`. For an out-of-range value it used to say `must be valid according to an anonymous predicate`, and quote a numeric string as a number (#89)
 - Fractional years (`2024.5`), player IDs (`8478402.5`) and draft rounds (`1.5`), and game IDs given as a string with a fraction (`'2024020001.5'`), fail with a `ValidationError`. They used to be sent to the API (#89)
+- Dates that don't exist fail with a `ValidationError`. `'2024-02-31'` used to return data for March 2, and `gc.team.schedule.month` sent `'2024-13'` to the API. A date written as `'20240105'` made the function throw instead of returning an error (#93)
 
 ## [0.9.0] - 2026-12-18
 

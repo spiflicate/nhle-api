@@ -2,9 +2,11 @@
  * Unit tests for the messages and types of the argument schemas
  */
 
-import { describe, expect, test } from 'bun:test';
+import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import * as draft from '#/api/gamecenter/draft.ts';
 import * as game from '#/api/gamecenter/game.ts';
 import * as misc from '#/api/gamecenter/misc.ts';
+import * as score from '#/api/gamecenter/score.ts';
 import * as team from '#/api/gamecenter/team.ts';
 import { NHL } from '#/constants/index.ts';
 import {
@@ -17,6 +19,8 @@ import {
    GameIdAndTeam,
    GameNumber,
    isParseError,
+   NHLDate,
+   NHLMonth,
    PlayerId,
    PlayoffRound,
    ScheduleParams,
@@ -25,7 +29,7 @@ import {
    TeamAndSeasonParams,
    Year,
 } from '#/utils/schemas.ts';
-import { expectValidationError } from './helpers.ts';
+import { expectSuccess, expectValidationError } from './helpers.ts';
 
 const EXPECTED = 'must be a valid NHL team abbreviation, e.g. TOR';
 
@@ -301,5 +305,144 @@ describe('schemas that take a number or a numeric string', () => {
             `${GAME_ID} (was "2024029999")`,
          );
       }
+   });
+});
+
+const DATE =
+   'must be a valid date, either as a string (formatted as YYYY-MM-DD) or a Date object';
+const MONTH =
+   'must be a valid month, either as a string (formatted as YYYY-MM) or a Date object';
+
+describe('NHLDate', () => {
+   test.each([
+      ['2024-01-05', '2024-01-05'],
+      ['2024-02-29', '2024-02-29'],
+      ['2024-01-05T10:00:00Z', '2024-01-05'],
+      ['2024-01-05T10:00:00.123Z', '2024-01-05'],
+      ['2024-01-05T23:00:00-05:00', '2024-01-06'],
+      // A Date is read in the NHL's time zone
+      [new Date('2024-01-05T02:00:00Z'), '2024-01-04'],
+   ])('converts %p to %p', (input, expected) => {
+      expect(NHLDate(input)).toBe(expected);
+   });
+
+   test.each([
+      // Days the month doesn't have
+      '2024-02-31',
+      '2023-02-29',
+      '2024-04-31',
+      '2024-02-31T10:00:00Z',
+      '2024-13-01',
+      // Shortened dates
+      '2024',
+      '2024-01',
+      // ISO 8601 forms that `Date` can't read
+      '20240105',
+      '2024-W05-1',
+      '2024-045',
+      '2024-01-05T10',
+      'abc',
+   ])('rejects %p and quotes it as passed', (input) => {
+      expect(summary(NHLDate(input))).toBe(`${DATE} (was "${input}")`);
+   });
+
+   test('rejects an invalid Date', () => {
+      expect(isParseError(NHLDate(new Date('nope')))).toBeTrue();
+   });
+});
+
+describe('NHLMonth', () => {
+   test('accepts every month, and a Date', () => {
+      for (let month = 1; month <= 12; month++) {
+         const value = `2024-${String(month).padStart(2, '0')}`;
+         expect(NHLMonth(value)).toBe(value);
+      }
+      expect(NHLMonth(new Date('2024-01-01T02:00:00Z'))).toBe('2023-12');
+   });
+
+   test.each(['2024-13', '2024-00', '2024-1', '2024', '2024-01-05'])(
+      'rejects %p',
+      (input) => {
+         expect(summary(NHLMonth(input))).toBe(`${MONTH} (was "${input}")`);
+      },
+   );
+});
+
+test('date and month schemas take a string or a Date and return a string', () => {
+   type In = string | Date;
+   const types: [
+      Equal<typeof NHLDate.inferIn, In>,
+      Equal<typeof NHLDate.infer, string>,
+      Equal<typeof NHLMonth.inferIn, In>,
+      Equal<typeof NHLMonth.infer, string>,
+   ] = [true, true, true, true];
+   expect(types).not.toContain(false);
+});
+
+describe('functions that take a date, a month or a year', () => {
+   const originalFetch = globalThis.fetch;
+   let urls: string[] = [];
+
+   beforeEach(() => {
+      urls = [];
+      globalThis.fetch = (async (url: string) => {
+         urls.push(String(url));
+         return { ok: true, json: async () => ({}) } as Response;
+      }) as unknown as typeof fetch;
+   });
+
+   afterEach(() => {
+      globalThis.fetch = originalFetch;
+   });
+
+   test.each([
+      ['team.standings', team.standings],
+      ['score', score.score],
+      ['scoreboard.date', score.scoreboard.date],
+      ['game.schedule', game.schedule],
+      ['game.scheduleCalendar', game.scheduleCalendar],
+      ['game.networkTVSchedule', game.networkTVSchedule],
+      [
+         'team.schedule.week',
+         (date: string) => team.schedule.week('TOR', date),
+      ],
+   ])('%s takes a full date only', async (_name, call) => {
+      for (const date of ['2024', '2024-01', '2024-02-31']) {
+         expectValidationError(await call(date));
+      }
+      expect(urls).toBeEmpty();
+
+      expectSuccess(await call('2024-01-05'));
+      expect(urls[0]).toContain('2024-01-05');
+   });
+
+   test('team.schedule.month still takes a year and month, or a Date', async () => {
+      expectSuccess(await team.schedule.month('TOR', '2024-01'));
+      expectSuccess(
+         await team.schedule.month('TOR', new Date('2024-01-05T12:00:00Z')),
+      );
+      expect(urls).toHaveLength(2);
+      for (const url of urls) expect(url).toEndWith('/2024-01');
+
+      expectValidationError(await team.schedule.month('TOR', '2024-13'));
+      expect(urls).toHaveLength(2);
+   });
+
+   test.each([
+      ['game.playoffBracket', game.playoffBracket],
+      [
+         'misc.meta.playoffSeries',
+         (year: number | string) => misc.meta.playoffSeries('A', year),
+      ],
+      ['draft.picks', (year: number | string) => draft.picks(year, 1)],
+      [
+         'draft.rankings',
+         (year: number | string) => draft.rankings(year).skatersNA(),
+      ],
+   ])('%s still takes a year', async (_name, call) => {
+      expectSuccess(await call('2024'));
+      expectSuccess(await call(2024));
+      expect(urls).toHaveLength(2);
+      for (const url of urls) expect(url).toContain('2024');
    });
 });
