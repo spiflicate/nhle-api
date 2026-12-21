@@ -75,30 +75,27 @@ export const NHLMonth = type('Date | string')
    );
 
 /**
- * Whether an ISO 8601 string holds a full date that exists.
- *
- * `string.date.iso` only checks the format. It accepts `2024-02-31`, which
- * `Date` turns into March 2, shortened dates (`2024`), which `Date` fills in,
- * and forms `Date` can't read (`20240105`).
+ * Whether a string is a `YYYY-MM-DD` date that exists. arktype's
+ * `string.date.iso` only checks the format, and `Date` turns `2024-02-31`
+ * into March 2.
  */
 function isFullDate(value: string): boolean {
-   if (!/^\d{4}-\d{2}-\d{2}(T|$)/.test(value)) return false;
-   if (Number.isNaN(Date.parse(value))) return false;
-   const day = value.slice(0, 10);
-   const parsed = new Date(day);
+   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+   const date = new Date(value);
    return (
-      !Number.isNaN(parsed.valueOf()) &&
-      parsed.toISOString().slice(0, 10) === day
+      !Number.isNaN(date.valueOf()) &&
+      date.toISOString().slice(0, 10) === value
    );
 }
 
-export const NHLDate = type('Date | string.date.iso')
+/**
+ * The date the NHL records a game under. A string is that date, used as
+ * written, so it can't have a time. A `Date` is a moment, and gives the NHL
+ * date at that moment.
+ */
+export const NHLDate = type('Date | string')
    .narrow((v) => v instanceof Date || isFullDate(v))
-   .pipe((v) =>
-      typeof v === 'string'
-         ? new Date(v).toISOString().slice(0, 10)
-         : getNHLDate(v),
-   )
+   .pipe((v) => (typeof v === 'string' ? v : getNHLDate(v)))
    .describe(
       'a valid date, either as a string (formatted as YYYY-MM-DD) or a Date object',
    );

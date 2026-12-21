@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, setSystemTime, test } from 'bun:test';
 import {
    getCurrentNHLDate,
    getCurrentNHLMonth,
@@ -15,20 +15,20 @@ describe('Date Utilities', () => {
       expect(getNHLDate(date)).toBe('2024-10-01');
    });
 
-   test('getNHLDate uses Eastern Time around the winter UTC boundary', () => {
-      expect(getNHLDate(new Date('2024-01-02T04:59:59Z'))).toBe(
+   test('getNHLDate uses Pacific Time around the winter UTC boundary', () => {
+      expect(getNHLDate(new Date('2024-01-02T07:59:59Z'))).toBe(
          '2024-01-01',
       );
-      expect(getNHLDate(new Date('2024-01-02T05:00:00Z'))).toBe(
+      expect(getNHLDate(new Date('2024-01-02T08:00:00Z'))).toBe(
          '2024-01-02',
       );
    });
 
-   test('getNHLDate uses Eastern Time around the summer UTC boundary', () => {
-      expect(getNHLDate(new Date('2024-07-02T03:59:59Z'))).toBe(
+   test('getNHLDate uses Pacific Time around the summer UTC boundary', () => {
+      expect(getNHLDate(new Date('2024-07-02T06:59:59Z'))).toBe(
          '2024-07-01',
       );
-      expect(getNHLDate(new Date('2024-07-02T04:00:00Z'))).toBe(
+      expect(getNHLDate(new Date('2024-07-02T07:00:00Z'))).toBe(
          '2024-07-02',
       );
    });
@@ -44,9 +44,15 @@ describe('Date Utilities', () => {
       expect(getYear(date)).toBe('2024');
    });
 
-   test('getNHLMonth formats a month in Eastern Time', () => {
-      expect(getNHLMonth(new Date('2024-02-01T04:59:59Z'))).toBe('2024-01');
-      expect(getNHLMonth(new Date('2024-02-01T05:00:00Z'))).toBe('2024-02');
+   test('getNHLMonth formats a month in Pacific Time', () => {
+      expect(getNHLMonth(new Date('2024-02-01T07:59:59Z'))).toBe('2024-01');
+      expect(getNHLMonth(new Date('2024-02-01T08:00:00Z'))).toBe('2024-02');
+   });
+
+   test('midnight on the 1st in the East is still the month before', () => {
+      const midnight = new Date('2024-01-01T00:00:00-05:00');
+      expect(getNHLDate(midnight)).toBe('2023-12-31');
+      expect(getNHLMonth(midnight)).toBe('2023-12');
    });
 
    test('getCurrentNHLMonth returns the current month in YYYY-MM format', () => {
@@ -58,9 +64,9 @@ describe('Date Utilities', () => {
       expect(getSeason(new Date('2024-10-01T12:00:00Z'))).toBe('20242025');
    });
 
-   test('getSeason changes at July 1 in Eastern Time', () => {
-      expect(getSeason(new Date('2024-07-01T03:59:59Z'))).toBe('20232024');
-      expect(getSeason(new Date('2024-07-01T04:00:00Z'))).toBe('20242025');
+   test('getSeason changes at July 1 in Pacific Time', () => {
+      expect(getSeason(new Date('2024-07-01T06:59:59Z'))).toBe('20232024');
+      expect(getSeason(new Date('2024-07-01T07:00:00Z'))).toBe('20242025');
    });
 
    test('getSeason follows daylight saving time when determining the season', () => {
@@ -72,6 +78,32 @@ describe('Date Utilities', () => {
 
    test('getCurrentSeason uses the same timezone-aware calculation as getSeason', () => {
       expect(getCurrentSeason()).toBe(getSeason(new Date()));
+   });
+
+   describe('the current date late at night', () => {
+      afterEach(() => {
+         setSystemTime();
+      });
+
+      // Late games are still on at 1 am Eastern, and over by 4 am
+      test.each([
+         ['1 am EST', '2024-01-05T06:00:00Z', '2024-01-04'],
+         ['4 am EST', '2024-01-05T09:00:00Z', '2024-01-05'],
+         ['1 am EDT', '2024-07-01T05:00:00Z', '2024-06-30'],
+         ['4 am EDT', '2024-07-01T08:00:00Z', '2024-07-01'],
+      ])('at %s (%s) is %s', (_name, now, expected) => {
+         setSystemTime(new Date(now));
+         expect(getCurrentNHLDate()).toBe(expected);
+         expect(getCurrentNHLMonth()).toBe(expected.slice(0, 7));
+         expect(getNHLDate(new Date())).toBe(expected);
+      });
+
+      test('the season changes with the date', () => {
+         setSystemTime(new Date('2024-07-01T05:00:00Z'));
+         expect(getCurrentSeason()).toBe('20232024');
+         setSystemTime(new Date('2024-07-01T08:00:00Z'));
+         expect(getCurrentSeason()).toBe('20242025');
+      });
    });
 
    test('date helpers reject invalid dates', () => {

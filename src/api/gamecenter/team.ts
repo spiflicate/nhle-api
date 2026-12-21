@@ -170,7 +170,7 @@ export async function statsSeason(
 
 /**
  * Get league standings for a specific date
- * @param date - Date to get standings for (Date object or ISO date string 'YYYY-MM-DD'). Defaults to current date
+ * @param date - Date to get standings for (Date object or string 'YYYY-MM-DD'). Defaults to current date
  * @returns Promise resolving to league standings
  * @example
  * ```ts
@@ -210,7 +210,7 @@ export async function standingsSeason(): Promise<
 /**
  * Get the team schedule for any seven-day period
  * @param team - The team abbreviation (e.g., 'TOR', 'MTL', 'NYR')
- * @param date - The date indicating the start of the seven-day period (Date object or ISO date string 'YYYY-MM-DD').
+ * @param date - The date indicating the start of the seven-day period (Date object or string 'YYYY-MM-DD').
  * Defaults to current date
  * @returns A promise that resolves to the club schedule for the specified week
  *
@@ -251,7 +251,7 @@ async function scheduleWeek(
 /**
  * Get the team schedule for any month
  * @param team - The team abbreviation (e.g., 'TOR', 'MTL', 'NYR')
- * @param date - The date indicating the month to get the schedule for (ISO date string 'YYYY-MM').
+ * @param date - The date indicating the month to get the schedule for (string 'YYYY-MM').
  * Defaults to current month
  * @returns A promise that resolves to the club schedule for the specified month
  *

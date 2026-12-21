@@ -2,7 +2,14 @@
  * Unit tests for the messages and types of the argument schemas
  */
 
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import {
+   afterEach,
+   beforeEach,
+   describe,
+   expect,
+   setSystemTime,
+   test,
+} from 'bun:test';
 import * as draft from '#/api/gamecenter/draft.ts';
 import * as game from '#/api/gamecenter/game.ts';
 import * as misc from '#/api/gamecenter/misc.ts';
@@ -318,11 +325,9 @@ describe('NHLDate', () => {
    test.each([
       ['2024-01-05', '2024-01-05'],
       ['2024-02-29', '2024-02-29'],
-      ['2024-01-05T10:00:00Z', '2024-01-05'],
-      ['2024-01-05T10:00:00.123Z', '2024-01-05'],
-      ['2024-01-05T23:00:00-05:00', '2024-01-06'],
-      // A Date is read in the NHL's time zone
-      [new Date('2024-01-05T02:00:00Z'), '2024-01-04'],
+      // A Date is a moment, read in the NHL's time zone
+      [new Date('2024-01-05T07:59:59Z'), '2024-01-04'],
+      [new Date('2024-01-05T08:00:00Z'), '2024-01-05'],
    ])('converts %p to %p', (input, expected) => {
       expect(NHLDate(input)).toBe(expected);
    });
@@ -337,10 +342,15 @@ describe('NHLDate', () => {
       // Shortened dates
       '2024',
       '2024-01',
-      // ISO 8601 forms that `Date` can't read
+      // Other ISO 8601 forms
       '20240105',
       '2024-W05-1',
       '2024-045',
+      // A string is an NHL date, not a moment
+      '2024-01-05T02:00:00Z',
+      '2024-01-05T10:00:00.123Z',
+      '2024-01-05T10:00:00',
+      '2024-01-05T21:00:00-05:00',
       '2024-01-05T10',
       'abc',
    ])('rejects %p and quotes it as passed', (input) => {
@@ -394,6 +404,7 @@ describe('functions that take a date, a month or a year', () => {
 
    afterEach(() => {
       globalThis.fetch = originalFetch;
+      setSystemTime();
    });
 
    test.each([
@@ -408,7 +419,12 @@ describe('functions that take a date, a month or a year', () => {
          (date: string) => team.schedule.week('TOR', date),
       ],
    ])('%s takes a full date only', async (_name, call) => {
-      for (const date of ['2024', '2024-01', '2024-02-31']) {
+      for (const date of [
+         '2024',
+         '2024-01',
+         '2024-02-31',
+         '2024-01-05T02:00:00Z',
+      ]) {
          expectValidationError(await call(date));
       }
       expect(urls).toBeEmpty();
@@ -420,6 +436,17 @@ describe('functions that take a date, a month or a year', () => {
    test('game.scheduleCalendar defaults to the current date', async () => {
       expectSuccess(await game.scheduleCalendar());
       expect(urls[0]).toEndWith(`/${getCurrentNHLDate()}`);
+   });
+
+   test.each([
+      ['1 am EST', '2024-01-05T06:00:00Z', '2024-01-04'],
+      ['4 am EDT', '2024-07-01T08:00:00Z', '2024-07-01'],
+   ])('no date means now, at %s', async (_name, now, expected) => {
+      setSystemTime(new Date(now));
+      expectSuccess(await score.score());
+      expectSuccess(await score.score(new Date()));
+      expect(urls).toHaveLength(2);
+      for (const url of urls) expect(url).toEndWith(`/${expected}`);
    });
 
    test('team.schedule.month still takes a year and month, or a Date', async () => {

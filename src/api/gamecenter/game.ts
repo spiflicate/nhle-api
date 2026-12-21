@@ -375,7 +375,7 @@ async function officialReportTOIShift(
 
 /**
  * Get the league schedule for a specific date
- * @param date - Date to get schedule for (Date object or ISO date string 'YYYY-MM-DD'). Defaults to current date
+ * @param date - Date to get schedule for (Date object or string 'YYYY-MM-DD'). Defaults to current date
  * @returns Promise resolving to league-wide schedule data for the specified date
  * @example
  * ```ts
@@ -404,7 +404,7 @@ export async function schedule(
 
 /**
  * Get schedule calendar data for a specific date
- * @param date - Date to get calendar data for (Date object or ISO date string 'YYYY-MM-DD'). Defaults to current date
+ * @param date - Date to get calendar data for (Date object or string 'YYYY-MM-DD'). Defaults to current date
  * @returns Promise resolving to schedule calendar data showing game availability
  * @example
  * ```ts
@@ -536,7 +536,7 @@ export async function whereToWatch(): Promise<APIResult<WhereToWatch>> {
 
 /**
  * Get TV network schedule for a specific date
- * @param date - Date to get TV schedule for (Date object or ISO date string 'YYYY-MM-DD'). Defaults to current date
+ * @param date - Date to get TV schedule for (Date object or string 'YYYY-MM-DD'). Defaults to current date
  * @returns Promise resolving to TV schedule data with network broadcast information
  * @example
  * ```ts
