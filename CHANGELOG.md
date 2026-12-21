@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Game IDs with a game number from 1313 to 1344 are accepted, in every function that takes a game ID. The 2026-27 season is the first with 84 games per team (1,344 in all), and its last 32 games failed with a `ValidationError` (#85)
 - `bun run drift --update` no longer replaces a baseline with one run's sample, which narrowed `null|number` to `number` and dropped fields that sample lacked. It now only adds to a baseline, and takes check names to update only those. `--prune <check>` drops the fields a check reports as removed (#71)
 
 ## [0.9.0] - 2026-12-18

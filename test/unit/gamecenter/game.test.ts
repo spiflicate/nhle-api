@@ -640,4 +640,22 @@ describe('Game Module', () => {
          }
       });
    });
+
+   describe('game number limit', () => {
+      // 2026-27 is the first season with 84 games per team: 1,344 games
+      test.each([2026021313, 2026021344, '2026021344'])(
+         'should accept game %p of an 84-game season',
+         async (gameId) => {
+            const result = await game.landing(gameId as number);
+
+            expect(result.success).toBe(true);
+            expect(mockCalls[0]).toContain(`/gamecenter/${gameId}/landing`);
+         },
+      );
+
+      test('should reject a game number past the end of the season', async () => {
+         expectValidationError(await game.landing(2026021345));
+         expect(mockCalls.length).toBe(0);
+      });
+   });
 });

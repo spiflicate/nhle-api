@@ -107,16 +107,19 @@ export const GameType = type
    .or(type('1|2|3|4|19'))
    .describe('a valid NHL game type (e.g., REG, PRE, POST)');
 
+/** Regular-season games in the longest season: 84 per team since 2026-27 */
+const MAX_GAME_NUMBER = (84 * 32) / 2;
+
 export const GameNumber = type('number')
    .atLeast(1)
-   .atMost((82 * 32) / 2) // Max possible games in a season - need to bump to 84 per team in 2026-27
+   .atMost(MAX_GAME_NUMBER)
    .or(
       type('string.numeric.parse').narrow((v) => {
-         return v >= 1 && v <= (82 * 32) / 2;
+         return v >= 1 && v <= MAX_GAME_NUMBER;
       }),
    )
    .pipe((v) => v.toString())
-   .describe('a valid NHL game number between 1 and 1312');
+   .describe(`a valid NHL game number between 1 and ${MAX_GAME_NUMBER}`);
 
 export const DraftRound = type('1 <= number <= 7')
    .or(type(/^(1|2|3|4|5|6|7)$/))
