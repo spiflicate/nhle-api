@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Game IDs with a game number from 1313 to 1344 are accepted, in every function that takes a game ID. The 2026-27 season is the first with 84 games per team (1,344 in all), and its last 32 games failed with a `ValidationError` (#85)
 - `bun run drift --update` no longer replaces a baseline with one run's sample, which narrowed `null|number` to `number` and dropped fields that sample lacked. It now only adds to a baseline, and takes check names to update only those. `--prune <check>` drops the fields a check reports as removed (#71)
 - The `ValidationError` for an invalid team abbreviation says what is expected and quotes the argument as passed: `must be a valid NHL team abbreviation, e.g. TOR (was "utah")`. It used to list all 59 codes (#80) and, since abbreviations are accepted in any case, quote the upper-cased value (#81)
+- The `ValidationError` for an invalid game ID, season, year, event ID or player ID says what is expected and quotes the argument as passed: `must be a positive integer representing an NHL game ID (was "2024029999")`. For an out-of-range value it used to say `must be valid according to an anonymous predicate`, and quote a numeric string as a number (#89)
+- Fractional years (`2024.5`), player IDs (`8478402.5`) and draft rounds (`1.5`), and game IDs given as a string with a fraction (`'2024020001.5'`), fail with a `ValidationError`. They used to be sent to the API (#89)
 
 ## [0.9.0] - 2026-12-18
 
