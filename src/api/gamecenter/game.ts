@@ -414,7 +414,7 @@ export async function schedule(
 export async function scheduleCalendar(
    date?: Date | string,
 ): Promise<APIResult<ScheduleCalendar>> {
-   const parsedDate = NHLDate(date);
+   const parsedDate = NHLDate(date ?? getCurrentNHLDate());
    if (isParseError(parsedDate)) {
       return {
          success: false,

@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The `ValidationError` for an invalid game ID, season, year, event ID or player ID says what is expected and quotes the argument as passed: `must be a positive integer representing an NHL game ID (was "2024029999")`. For an out-of-range value it used to say `must be valid according to an anonymous predicate`, and quote a numeric string as a number (#89)
 - Fractional years (`2024.5`), player IDs (`8478402.5`) and draft rounds (`1.5`), and game IDs given as a string with a fraction (`'2024020001.5'`), fail with a `ValidationError`. They used to be sent to the API (#89)
 - Dates that don't exist fail with a `ValidationError`. `'2024-02-31'` used to return data for March 2, and `gc.team.schedule.month` sent `'2024-13'` to the API. A date written as `'20240105'` made the function throw instead of returning an error (#93)
+- `gc.game.scheduleCalendar()` without a date uses the current date, as documented. It used to fail with a `ValidationError`
 
 ## [0.9.0] - 2026-12-18
 

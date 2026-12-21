@@ -9,6 +9,7 @@ import * as misc from '#/api/gamecenter/misc.ts';
 import * as score from '#/api/gamecenter/score.ts';
 import * as team from '#/api/gamecenter/team.ts';
 import { NHL } from '#/constants/index.ts';
+import { getCurrentNHLDate } from '#/utils/date.ts';
 import {
    BulkMetaParams,
    DraftParams,
@@ -414,6 +415,11 @@ describe('functions that take a date, a month or a year', () => {
 
       expectSuccess(await call('2024-01-05'));
       expect(urls[0]).toContain('2024-01-05');
+   });
+
+   test('game.scheduleCalendar defaults to the current date', async () => {
+      expectSuccess(await game.scheduleCalendar());
+      expect(urls[0]).toEndWith(`/${getCurrentNHLDate()}`);
    });
 
    test('team.schedule.month still takes a year and month, or a Date', async () => {
