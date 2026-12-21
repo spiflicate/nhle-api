@@ -367,9 +367,16 @@ export const SeriesParams = type({
 export const ScheduleParams = type({
    team: TeamAbbrev,
    date: NHLDate.or('undefined').pipe((v) => v ?? getCurrentNHLDate()),
-   month: NHLMonth.or('undefined').pipe(
-      (v) => v ?? getCurrentNHLDate().slice(0, 7),
-   ),
+});
+
+/**
+ * The month is required, so the caller fills in the default. For an optional
+ * one, arktype describes a value of the wrong type, such as a `Date`, as "must
+ * be a string or undefined", without the format.
+ */
+export const ScheduleMonthParams = type({
+   team: TeamAbbrev,
+   month: NHLMonth,
 });
 
 export const StatsLeadersLimit = type('number.integer').describe(

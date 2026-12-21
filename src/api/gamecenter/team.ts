@@ -20,11 +20,12 @@ import type {
    TeamStats,
    TeamStatsSeason,
 } from '#/types/index.ts';
-import { getCurrentNHLDate } from '#/utils/date.ts';
+import { getCurrentNHLDate, getCurrentNHLMonth } from '#/utils/date.ts';
 import {
    BaseParams,
    isParseError,
    NHLDate,
+   ScheduleMonthParams,
    ScheduleParams,
    TeamAbbrev as TeamAbbrevAT,
    TeamAndSeasonParams,
@@ -235,7 +236,7 @@ async function scheduleWeek(
    team: TeamAbbrev | string,
    date?: Date | string,
 ): Promise<APIResult<TeamScheduleWeek>> {
-   const parsed = ScheduleParams({ team, date, month: undefined });
+   const parsed = ScheduleParams({ team, date });
    if (isParseError(parsed)) {
       return {
          success: false,
@@ -273,9 +274,9 @@ async function scheduleMonth(
 ): Promise<APIResult<TeamScheduleMonth>>;
 async function scheduleMonth(
    team: TeamAbbrev | string,
-   date?: string,
+   date: string = getCurrentNHLMonth(),
 ): Promise<APIResult<TeamScheduleMonth>> {
-   const parsed = ScheduleParams({ team, month: date, date: undefined });
+   const parsed = ScheduleMonthParams({ team, month: date });
    if (isParseError(parsed)) {
       return {
          success: false,

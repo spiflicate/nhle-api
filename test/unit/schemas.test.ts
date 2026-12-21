@@ -461,6 +461,8 @@ describe('functions that take a date, a month or a year', () => {
 
       const bad: unknown[] = [
          new Date(2024, 0, 1),
+         42,
+         null,
          '2024-13',
          '2024-1',
          '2024',
@@ -468,7 +470,11 @@ describe('functions that take a date, a month or a year', () => {
       ];
       for (const month of bad) {
          // @ts-expect-error a month is a 'YYYY-MM' string
-         expectValidationError(await team.schedule.month('TOR', month));
+         const result = await team.schedule.month('TOR', month);
+         expectValidationError(result);
+         if (!result.success) {
+            expect(result.error.message).toContain(`month ${MONTH} (was `);
+         }
       }
       expect(urls).toHaveLength(1);
    });
