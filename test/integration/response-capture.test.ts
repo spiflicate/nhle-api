@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import * as fs from 'fs/promises';
-import * as path from 'path';
+import { describe, expect, test } from 'bun:test';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
 import { edgeStatsClient } from '#/client/index.ts';
 
 /**
@@ -18,13 +18,12 @@ const RESPONSE_DATA_DIR = path.join(
    import.meta.dir,
    '../../scripts/response-data',
 );
-const TIMEOUT = 15000; // 15 seconds timeout for API calls
 const MAX_RETRIES = 2;
 
 /**
  * Helper: Save a response to a file
  */
-async function saveResponse(category: string, name: string, data: any) {
+async function saveResponse(category: string, name: string, data: unknown) {
    const dir = path.join(RESPONSE_DATA_DIR, category);
    await fs.mkdir(dir, { recursive: true });
    const file = path.join(dir, `${name}.json`);
@@ -35,7 +34,7 @@ async function saveResponse(category: string, name: string, data: any) {
 /**
  * Helper: Validate that a response has the expected structure
  */
-function validateResponseStructure(response: any): void {
+function validateResponseStructure(response: unknown): void {
    expect(response).toBeDefined();
    expect(typeof response).toBe('object');
 }
@@ -43,12 +42,17 @@ function validateResponseStructure(response: any): void {
 /**
  * Helper: Validate paginated response structure
  */
-function validatePaginatedResponse(response: any): void {
+function validatePaginatedResponse(response: unknown): void {
    validateResponseStructure(response);
    // Most edge-stats responses have data array
    if (Array.isArray(response)) {
       expect(response.length).toBeGreaterThanOrEqual(0);
-   } else if (response.data && Array.isArray(response.data)) {
+   } else if (
+      typeof response === 'object' &&
+      response !== null &&
+      'data' in response &&
+      Array.isArray(response.data)
+   ) {
       expect(response.data.length).toBeGreaterThanOrEqual(0);
    }
 }
