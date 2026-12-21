@@ -33,13 +33,32 @@ export function createValidationError(
    return null;
 }
 
-export const Year = type(`${NHL.START_YEAR} <= number <= ${NHL.END_YEAR}`)
-   .or(
-      type('string.numeric.parse').narrow((v) => {
-         return v >= NHL.START_YEAR && v <= NHL.END_YEAR;
-      }),
-   )
-   .describe(`a valid year from ${NHL.START_YEAR} to ${NHL.END_YEAR}`);
+function isIntegerBetween(
+   value: number,
+   min: number,
+   max: number,
+): boolean {
+   return Number.isInteger(value) && value >= min && value <= max;
+}
+
+/**
+ * A number, or a numeric string converted to one, that passes `isValid`.
+ *
+ * The check runs on the value as passed. Narrowing `string.numeric.parse`
+ * would check after the conversion, where the error can't use the schema's
+ * description ("must be valid according to an anonymous predicate") and quotes
+ * the converted number. A single check for both kinds of input also keeps the
+ * message to one line.
+ */
+function numeric(isValid: (value: number) => boolean) {
+   return type('number | string.numeric')
+      .narrow((v) => isValid(Number(v)))
+      .pipe((v) => Number(v));
+}
+
+export const Year = numeric((v) =>
+   isIntegerBetween(v, NHL.START_YEAR, NHL.END_YEAR),
+).describe(`a valid year from ${NHL.START_YEAR} to ${NHL.END_YEAR}`);
 
 export const NHLMonth = type('Date | string')
    .narrow((v) => {
@@ -65,11 +84,10 @@ export const NHLDate = type('Date | string.date.iso')
       'a valid date, either as a string (ISO date string) or a Date object',
    );
 
-export const Season = type('number.integer | string.numeric.parse')
-   .narrow((v): v is number => {
-      const yr = Math.trunc(v / 10000);
-      return typeof Year(yr) === 'number' && yr + 1 === v % 10000;
-   })
+export const Season = numeric((v) => {
+   const year = Math.trunc(v / 10000);
+   return Year.allows(year) && year + 1 === v % 10000;
+})
    .pipe((v) => v.toString())
    .describe(`a valid NHL season, e.g. ${NHL.CURRENT.SEASON}`);
 
@@ -113,30 +131,27 @@ export const GameType = type
 /** Regular-season games in the longest season: 84 per team since 2026-27 */
 const MAX_GAME_NUMBER = (84 * 32) / 2;
 
-export const GameNumber = type('number')
-   .atLeast(1)
-   .atMost(MAX_GAME_NUMBER)
-   .or(
-      type('string.numeric.parse').narrow((v) => {
-         return v >= 1 && v <= MAX_GAME_NUMBER;
-      }),
-   )
+export const GameNumber = numeric((v) =>
+   isIntegerBetween(v, 1, MAX_GAME_NUMBER),
+)
    .pipe((v) => v.toString())
    .describe(`a valid NHL game number between 1 and ${MAX_GAME_NUMBER}`);
 
-export const DraftRound = type('1 <= number <= 7')
+export const DraftRound = type('number')
+   .narrow((v) => isIntegerBetween(v, 1, 7))
    .or(type(/^(1|2|3|4|5|6|7)$/))
    .pipe((v) => (typeof v === 'number' ? v.toString() : v))
    .describe('a valid NHL draft round (1-7)');
 
-export const PlayoffRound = type('1 <= number <= 4')
+export const PlayoffRound = type('number')
+   .narrow((v) => isIntegerBetween(v, 1, 4))
    .or(type(/^(1|2|3|4)$/))
    .pipe((v) => (typeof v === 'number' ? v.toString() : v))
    .describe('a valid NHL playoff round (1-4)');
 
-export const EventId = type('number.integer | string.numeric.parse')
-   .narrow((v): v is number => Number.isInteger(v) && v > 0)
-   .describe('a positive integer representing an NHL event ID');
+export const EventId = numeric(
+   (v) => Number.isInteger(v) && v > 0,
+).describe('a positive integer representing an NHL event ID');
 
 export const GameTypeCode = type('1|2|3|4|19').describe(
    'a valid NHL game type code (1=PRE, 2=REG, 3=POST, 4=ASG, 19=INTL)',
@@ -148,19 +163,13 @@ const parseGameIdParts = type({
    gameNumber: GameNumber,
 });
 
-export const GameId = type('number.integer | string.numeric.parse')
-   .narrow((v) => {
-      if (Number.isInteger(v) && v < 0) return false;
-      const year = Math.trunc(v / 1e6); // remove last 6 digits
-      const gameType = Math.trunc(v / 1e4) % 1e2; // remove last 4 digits, then get last 2 digits
-      const gameNumber = v % 1e4; // get last 4 digits
-      const valid = !(
-         parseGameIdParts({ year, gameType, gameNumber }) instanceof
-         type.errors
-      );
-      return valid;
-   })
-   .describe('a positive integer representing an NHL game ID');
+export const GameId = numeric((v) => {
+   if (!Number.isInteger(v) || v < 0) return false;
+   const year = Math.trunc(v / 1e6); // remove last 6 digits
+   const gameType = Math.trunc(v / 1e4) % 1e2; // remove last 4 digits, then get last 2 digits
+   const gameNumber = v % 1e4; // get last 4 digits
+   return !isParseError(parseGameIdParts({ year, gameType, gameNumber }));
+}).describe('a positive integer representing an NHL game ID');
 
 export const SeriesLetter = type
    .enumerated(...Object.values(NHL.SeriesLetterEnum))
@@ -180,16 +189,9 @@ export const PostalCode = type(/^[a-zA-Z]\d[a-zA-Z][ -]?\d[a-zA-Z]\d$/)
       'a valid postal code, either US ZIP code (5 digit) or Canadian postal code (A1A 1A1, A1A1A1 or A1A-1A1)',
    );
 
-export const PlayerId = type('number')
-   .atLeast(NHL.PLAYER_ID_RANGE.MIN)
-   .atMost(NHL.PLAYER_ID_RANGE.MAX)
-   .or(
-      type('string.numeric.parse').narrow((v) => {
-         return (
-            v >= NHL.PLAYER_ID_RANGE.MIN && v <= NHL.PLAYER_ID_RANGE.MAX
-         );
-      }),
-   )
+export const PlayerId = numeric((v) =>
+   isIntegerBetween(v, NHL.PLAYER_ID_RANGE.MIN, NHL.PLAYER_ID_RANGE.MAX),
+)
    .pipe((v) => v.toString())
    .describe('a valid NHL player ID');
 

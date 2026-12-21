@@ -3,16 +3,27 @@
  */
 
 import { describe, expect, test } from 'bun:test';
+import * as game from '#/api/gamecenter/game.ts';
 import * as misc from '#/api/gamecenter/misc.ts';
 import * as team from '#/api/gamecenter/team.ts';
 import { NHL } from '#/constants/index.ts';
 import {
    BulkMetaParams,
+   DraftParams,
+   DraftRound,
+   EventId,
+   GameId,
+   GameIdAndEventId,
    GameIdAndTeam,
+   GameNumber,
    isParseError,
+   PlayerId,
+   PlayoffRound,
    ScheduleParams,
+   Season,
    TeamAbbrev,
    TeamAndSeasonParams,
+   Year,
 } from '#/utils/schemas.ts';
 import { expectValidationError } from './helpers.ts';
 
@@ -130,6 +141,164 @@ describe('ValidationError for a team abbreviation', () => {
       if (!result.success) {
          expect(result.error.message).toContain(
             `${path}${EXPECTED} (was "utah")`,
+         );
+      }
+   });
+});
+
+const YEAR = `must be a valid year from ${NHL.START_YEAR} to ${NHL.END_YEAR}`;
+const SEASON = `must be a valid NHL season, e.g. ${NHL.CURRENT.SEASON}`;
+const GAME_NUMBER = 'must be a valid NHL game number between 1 and 1344';
+const EVENT_ID = 'must be a positive integer representing an NHL event ID';
+const GAME_ID = 'must be a positive integer representing an NHL game ID';
+const PLAYER_ID = 'must be a valid NHL player ID';
+const DRAFT_ROUND = 'must be a valid NHL draft round (1-7)';
+const PLAYOFF_ROUND = 'must be a valid NHL playoff round (1-4)';
+
+describe('schemas that take a number or a numeric string', () => {
+   test.each([
+      ['Year', Year, YEAR, 1800],
+      ['Season', Season, SEASON, 20242026],
+      ['GameNumber', GameNumber, GAME_NUMBER, 1345],
+      ['EventId', EventId, EVENT_ID, -5],
+      ['GameId', GameId, GAME_ID, 2024029999],
+      ['PlayerId', PlayerId, PLAYER_ID, 12],
+   ])(
+      '%s describes what is expected and quotes the value as passed',
+      (_name, schema, expected, bad) => {
+         const parse = (value: unknown): unknown => schema(value);
+
+         expect(summary(parse(bad))).toBe(`${expected} (was ${bad})`);
+         expect(summary(parse(`${bad}`))).toBe(
+            `${expected} (was "${bad}")`,
+         );
+         // Quoted as written, not as the number it parses to
+         expect(summary(parse(`${bad}.0`))).toBe(
+            `${expected} (was "${bad}.0")`,
+         );
+         expect(summary(parse('abc'))).toBe(`${expected} (was "abc")`);
+      },
+   );
+
+   test('numeric strings are converted as before', () => {
+      expect(Year('2024')).toBe(2024);
+      expect(Season('20242025')).toBe('20242025');
+      expect(Season(20242025)).toBe('20242025');
+      expect(GameNumber('1344')).toBe('1344');
+      expect(GameNumber(1)).toBe('1');
+      expect(GameNumber('1.0')).toBe('1');
+      expect(EventId('7')).toBe(7);
+      expect(GameId('2024020001')).toBe(2024020001);
+      expect(GameId(2024020001)).toBe(2024020001);
+      expect(PlayerId('8478402')).toBe('8478402');
+   });
+
+   test('input and output types', () => {
+      type In = string | number;
+      const inputs: [
+         Equal<typeof Year.inferIn, In>,
+         Equal<typeof Season.inferIn, In>,
+         Equal<typeof GameNumber.inferIn, In>,
+         Equal<typeof EventId.inferIn, In>,
+         Equal<typeof GameId.inferIn, In>,
+         Equal<typeof PlayerId.inferIn, In>,
+      ] = [true, true, true, true, true, true];
+      const outputs: [
+         Equal<typeof Year.infer, number>,
+         Equal<typeof Season.infer, string>,
+         Equal<typeof GameNumber.infer, string>,
+         Equal<typeof EventId.infer, number>,
+         Equal<typeof GameId.infer, number>,
+         Equal<typeof PlayerId.infer, string>,
+      ] = [true, true, true, true, true, true];
+      expect([...inputs, ...outputs]).not.toContain(false);
+   });
+
+   test.each([1.5, '1.5'])(
+      'GameNumber rejects the fraction %p',
+      (value) => {
+         expect(summary(GameNumber(value))).toBe(
+            `${GAME_NUMBER} (was ${JSON.stringify(value)})`,
+         );
+      },
+   );
+
+   test.each([2024020001.5, '2024020001.5'])(
+      'GameId rejects the fraction %p',
+      (value) => {
+         expect(summary(GameId(value))).toStartWith(GAME_ID);
+      },
+   );
+
+   test.each([
+      ['Year', Year, YEAR, 2024.5],
+      ['PlayerId', PlayerId, PLAYER_ID, 8478402.5],
+      ['DraftRound', DraftRound, DRAFT_ROUND, 1.5],
+      ['DraftRound', DraftRound, DRAFT_ROUND, 9.5],
+      ['PlayoffRound', PlayoffRound, PLAYOFF_ROUND, 1.5],
+      ['PlayoffRound', PlayoffRound, PLAYOFF_ROUND, 9.5],
+   ])('%s rejects a fraction', (_name, schema, expected, value) => {
+      const parse = (input: unknown): unknown => schema(input);
+      expect(summary(parse(value))).toBe(`${expected} (was ${value})`);
+      expect(summary(parse(`${value}`))).toBe(
+         `${expected} (was "${value}")`,
+      );
+   });
+
+   test('rounds accept whole numbers and digits', () => {
+      type In = string | number;
+      const inputs: [
+         Equal<typeof DraftRound.inferIn, In>,
+         Equal<typeof PlayoffRound.inferIn, In>,
+      ] = [true, true];
+      expect(inputs).not.toContain(false);
+      for (const round of [1, 4]) {
+         expect(DraftRound(round)).toBe(`${round}`);
+         expect(DraftRound(`${round}`)).toBe(`${round}`);
+         expect(PlayoffRound(round)).toBe(`${round}`);
+         expect(PlayoffRound(`${round}`)).toBe(`${round}`);
+      }
+      expect(DraftRound(7)).toBe('7');
+      expect(isParseError(DraftRound(8))).toBeTrue();
+      expect(isParseError(PlayoffRound(5))).toBeTrue();
+   });
+
+   test('a value that breaks two rules is described once', () => {
+      expect(summary(GameNumber(2024.5))).toBe(
+         `${GAME_NUMBER} (was 2024.5)`,
+      );
+   });
+
+   test.each([1800, '1800'])(
+      'an optional year describes the year, for %p',
+      (year) => {
+         expect(summary(DraftParams({ year }))).toBe(
+            `year ${YEAR} or undefined (was ${JSON.stringify(year)})`,
+         );
+      },
+   );
+
+   test('schemas that embed them name the field or item', () => {
+      expect(
+         summary(
+            GameIdAndEventId({ gameId: '2024029999', eventId: '1.5' }),
+         ),
+      ).toBe(
+         `eventId ${EVENT_ID} (was "1.5")\ngameId ${GAME_ID} (was "2024029999")`,
+      );
+      expect(
+         summary(
+            BulkMetaParams({ players: [8478402, '12'], teams: undefined }),
+         ),
+      ).toBe(`players[1] ${PLAYER_ID} (was "12")`);
+   });
+
+   test('a ValidationError quotes the argument as passed', async () => {
+      const result = await game.landing('2024029999');
+      expectValidationError(result);
+      if (!result.success) {
+         expect(result.error.message).toContain(
+            `${GAME_ID} (was "2024029999")`,
          );
       }
    });
