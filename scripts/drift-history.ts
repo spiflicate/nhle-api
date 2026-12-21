@@ -8,12 +8,13 @@
  *    bun run drift:history <dir> --since 2027-01-01 --stale 14
  *
  * For each check it lists the fields that are only sometimes present
- * (counted against the runs their parent was in), the fields that are
- * sometimes null, and the fields not seen in the last `--stale` days
- * (default 14), and it lists the checks that have stopped returning
- * data. A check not marked `volatile` with fields that come and go
- * probably should be, or those fields are optional. With `--check`,
- * every path of that check is listed.
+ * (counted against the runs that could have had them: an empty list says
+ * nothing about its items' fields), the fields that are sometimes null,
+ * and the fields missing for `--stale` days or more (default 14), and it
+ * lists the checks that have stopped returning data. A check not marked
+ * `volatile` with fields that come and go probably should be, or those
+ * fields are optional. With `--check`, every path of that check is
+ * listed.
  */
 import {
    type CheckHistory,
@@ -35,9 +36,8 @@ function pct(n: number, of: number): string {
    return `${n}/${of} (${Math.round((100 * n) / of)}%)`;
 }
 
-function describeCheck(
+export function describeCheck(
    h: CheckHistory,
-   lastRun: string,
    staleDays: number,
    all: boolean,
 ): string[] {
@@ -62,7 +62,7 @@ function describeCheck(
       ];
    }
    const stale = (p: PathStats) =>
-      daysBetween(p.lastSeen, lastRun) >= staleDays;
+      daysBetween(p.lastSeen, p.lastExpected) >= staleDays;
    const missing = h.paths.filter((p) => p.seen < p.of && !stale(p));
    const nullable = h.paths.filter((p) => p.null > 0);
    const gone = h.paths.filter(stale);
@@ -80,7 +80,7 @@ function describeCheck(
    if (gone.length > 0) {
       lines.push(
          '',
-         `Not seen for ${staleDays}+ days (removed? \`bun run drift --prune\`):`,
+         `Missing for ${staleDays}+ days (removed? \`bun run drift --prune\`):`,
          ...gone.map((p) => `- \`${p.path}\` last seen ${p.lastSeen}`),
       );
    }
@@ -154,7 +154,7 @@ function main() {
       );
    }
    const sections = checks.flatMap((h) =>
-      describeCheck(h, lastRun, staleDays, only !== undefined),
+      describeCheck(h, staleDays, only !== undefined),
    );
    if (sections.length === 0 && stopped.length === 0) {
       lines.push('Every field of every check was present and never null.');

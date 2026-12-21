@@ -170,11 +170,19 @@ export function diffShapes(baseline: Shape, live: Shape): Change[] {
    }
    for (const [path, kinds] of Object.entries(baseline)) {
       if (path in live) continue;
-      if (!couldHold(path, live)) continue;
-      if (isTranslation(path, live)) continue;
+      if (!isExpected(path, live)) continue;
       changes.push({ kind: 'removed', path, baseline: kinds });
    }
    return changes.sort((a, b) => a.path.localeCompare(b.path));
+}
+
+/**
+ * Whether `shape` should have `path`, so that its absence means the field
+ * is missing. Not so for list items, id-keyed entries and translations,
+ * which depend on the data, or under a parent that is absent or null.
+ */
+export function isExpected(path: string, shape: Shape): boolean {
+   return couldHold(path, shape) && !isTranslation(path, shape);
 }
 
 /** Whether `path` is a `{lang}` translation of a string `shape` knows */

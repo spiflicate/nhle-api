@@ -14,6 +14,7 @@ import {
    writeRun,
 } from '../../scripts/drift/observations.ts';
 import { type Shape, shapeOf } from '../../scripts/drift/shape.ts';
+import { describeCheck } from '../../scripts/drift-history.ts';
 
 function run(at: string, checks: RunRecord['checks']): RunRecord {
    return { version: 1, at, checks };
@@ -92,10 +93,69 @@ describe('checkHistory', () => {
          null: 1,
          firstSeen: '2026-12-01',
          lastSeen: '2026-12-04',
+         lastExpected: '2026-12-04',
       });
       expect(byPath.get('$.clock')).toMatchObject({ seen: 1, of: 3 });
       // Under a parent seen once, a child seen once is always present
       expect(byPath.get('$.clock.on')).toMatchObject({ seen: 1, of: 1 });
+   });
+
+   describe('with data that comes and goes', () => {
+      const day = (at: string, value: unknown) =>
+         run(`${at}T09:00:00Z`, {
+            c: { status: 'ok', volatile: false, shape: add(value) },
+         });
+      const history = checkHistory(
+         'c',
+         [
+            day('2026-12-01', {
+               games: [{ id: 1, tv: 'A' }],
+               byId: { 8478402: { goals: 1 } },
+               name: { default: 'a', fr: 'b' },
+               clock: { on: true },
+               old: 1,
+            }),
+            day('2026-12-02', {
+               games: [{ id: 2 }],
+               byId: {},
+               name: { default: 'a' },
+               clock: null,
+            }),
+            day('2026-12-30', {
+               games: [],
+               byId: {},
+               name: { default: 'a' },
+               clock: null,
+            }),
+         ],
+         shapes,
+      );
+      const byPath = new Map(history.paths.map((p) => [p.path, p]));
+      const report = describeCheck(history, 14, false).join('\n');
+
+      test('an empty list or map, or no translation, is not missing', () => {
+         for (const path of ['$.games[]', '$.byId.{id}', '$.name.{lang}']) {
+            const p = byPath.get(path);
+            expect(p?.seen).toBe(p?.of);
+            expect(report).not.toContain(`\`${path}\``);
+         }
+      });
+
+      test('fields under an empty list or a null are not expected', () => {
+         expect(byPath.get('$.games[].id')).toMatchObject({
+            seen: 2,
+            of: 2,
+            lastExpected: '2026-12-02',
+         });
+         expect(byPath.get('$.clock.on')).toMatchObject({ seen: 1, of: 1 });
+         expect(report).not.toContain('`$.games[].id`');
+         expect(report).not.toContain('`$.clock.on`');
+      });
+
+      test('still reports fields that are missing or gone', () => {
+         expect(report).toContain('- `$.games[].tv` 1/2 (50%)');
+         expect(report).toContain('- `$.old` last seen 2026-12-01');
+      });
    });
 
    test('ignores runs without the check', () => {
