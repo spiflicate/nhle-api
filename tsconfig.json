@@ -25,14 +25,11 @@
       "src/**/*.d.ts",
       "test/**/*.ts",
       "test/**/*.d.ts",
-      "../untitled folder/example-data/*.ts",
       "scripts/*",
       "scripts/drift/*.ts",
       "scripts/discover/*.ts",
       "scripts/gs-capture/*.ts",
-      "scripts/investigate/**/*.ts",
-      "../untitled folder/errors.ts",
-      "../untitled folder/val.ts"
+      "scripts/investigate/**/*.ts"
    ],
    "exclude": ["node_modules", "lib", "testing.ts", "tsconfig.json"]
 }

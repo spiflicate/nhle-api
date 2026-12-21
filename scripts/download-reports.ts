@@ -1,4 +1,3 @@
-import { parse } from 'node-html-parser';
 import type { GamecenterReports } from '#/index.ts';
 import { gc } from '#/index.ts';
 
