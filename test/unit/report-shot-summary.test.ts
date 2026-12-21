@@ -330,8 +330,13 @@ describe('HTML shot summary parsing', () => {
       expect(parseError(swap(MODERN, '>2-10<', '>2/10<'))).toContain(
          'Invalid goals-shots 2/10',
       );
-      expect(parseError(swap(MODERN, '>2-10<', '>11-10<'))).toContain(
-         'Invalid goals-shots 11-10',
+   });
+
+   it('returns a goal without a shot as printed, with a warning', () => {
+      // Whatever else the edit breaks, the cell is not unreadable markup.
+      const report = parsed(swap(MODERN, '>2-10<', '>11-10<'));
+      expect(report.warnings).toContain(
+         'Goals without shots in team summary of EDMONTON OILERS, period 1: TOT 11-10',
       );
    });
 
@@ -553,6 +558,57 @@ describe('reports.shotSummary fetching', () => {
    });
 });
 
+/**
+ * SS report of 2020020398, VGK @ MIN, saved 2026-12-10, whole: #25 BRODIN
+ * (MIN) prints `1-0` in period 3, EV and TOT, a goal without a shot (#62).
+ * The report also has a stray count in a period row of #67 PACIORETTY (#63).
+ */
+const GOAL_WITHOUT_SHOT = fixture('SS020398-2020-goal-without-shot.HTM');
+const GOAL_WITHOUT_SHOT_ROSTER: ShiftRoster = JSON.parse(
+   fixture('roster-2020020398.json'),
+);
+const BRODIN = 8476463;
+
+describe('HTML shot summary with a goal without a shot', () => {
+   const report = () => parsed(GOAL_WITHOUT_SHOT, GOAL_WITHOUT_SHOT_ROSTER);
+
+   it('returns the figures as printed', () => {
+      const brodin = player(report(), BRODIN);
+      expect(brodin.periods[2]?.EV).toEqual(count(1, 0));
+      expect(brodin.periods[2]?.total).toEqual(count(1, 0));
+      // Plus his two period-1 shots.
+      expect(brodin.total.EV).toEqual(count(1, 2));
+      expect(brodin.total.total).toEqual(count(1, 2));
+   });
+
+   it('warns once for the row, not for each cell or for the TOT row', () => {
+      const goals = report().warnings.filter((w) =>
+         w.startsWith('Goals without shots'),
+      );
+      expect(goals).toEqual([
+         'Goals without shots in player 25 JONAS BRODIN, period 3: EV 1-0, TOT 1-0',
+      ]);
+   });
+
+   it("adds no sum warning for the player's own row or for the team", () => {
+      // Only the PACIORETTY stray (#63) and its team's EV sum remain.
+      expect(report().warnings).toEqual([
+         "Strengths in player 67 MAX PACIORETTY, period 2 don't add up: 0-3 vs 0-2",
+         'Goals without shots in player 25 JONAS BRODIN, period 3: EV 1-0, TOT 1-0',
+         "players of VEGAS GOLDEN KNIGHTS, period 2 (EV) don't add up: 0-11 vs 0-10",
+      ]);
+   });
+
+   it('sums goals and shots separately, so a team still adds up', () => {
+      const team = report().homeTeam;
+      const shots = team.players.reduce(
+         (n, p) => n + (p.periods[2]?.total.shots ?? 0),
+         0,
+      );
+      expect(shots).toBe(team.periods[2]?.total.shots ?? -1);
+   });
+});
+
 describe('HTML shot summary warnings', () => {
    it('has none for a consistent report', () => {
       expect(parsed().warnings).toEqual([]);
@@ -575,5 +631,24 @@ describe('HTML shot summary warnings', () => {
          "players of EDMONTON OILERS, period 3 (EV) don't add up: 2-9 vs 2-8",
       ]);
       expect(report.homeTeam.players.length).toBeGreaterThan(0);
+   });
+
+   it('keeps the per-strength totals of a period-row stray as printed (#63)', () => {
+      // The stray EV shot in Larsson's period-2 row (total 0-0) is in his
+      // EV total, which is then more than his total, and `warnings` says so.
+      const html = fixture('SS020004-2020.HTM');
+      const roster: ShiftRoster = JSON.parse(
+         fixture('roster-2020020004.json'),
+      );
+      const report = parsed(html, roster);
+      const larsson = report.homeTeam.players.find(
+         (p) => p.lastName === 'LARSSON',
+      );
+      expect(larsson?.total.EV.shots).toBe(
+         (larsson?.total.total.shots ?? 0) + 1,
+      );
+      expect(report.warnings).toContain(
+         "Strengths in player 6 ADAM LARSSON, period 2 don't add up: 0-1 vs 0-0",
+      );
    });
 });

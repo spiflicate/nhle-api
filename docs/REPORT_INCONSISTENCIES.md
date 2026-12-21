@@ -66,13 +66,13 @@ Verdict: leave to callers (the warning says which pairing).
 | Bilingual English/French layout | 2007020359, 2007030111, 2009020051, 2011020154, 2011020256, 2011020666, 2013020461, 2013030312 | Ottawa and Montreal home games, 2007-08 to 2013-14. ES, FS, FC, SS and TOI all fail. An unsupported layout, not a data fault |
 | ES `Invalid average shift` | 2007020051 | A player with no shifts prints a blank average |
 | FS and SS period order | 2007021076 | Period rows printed 1, 3, 2, OT |
-| SS `Invalid goals-shots 1-0` | 2020020398 (also 2020030114, 2024020794 in the #53 sample) | An empty-net goal printed `1-0` in the player row; the team row counts it as a shot. The other 85 empty-net goals in the sample print `1-1` |
+| SS `Invalid goals-shots 1-0` (fixed in #62: returned as printed, with a warning) | 2020020398 (also 2020030114, 2024020794 in the #53 sample) | An empty-net goal printed `1-0` in the player row; the team row counts it as a shot. The other 85 empty-net goals in the sample print `1-1` |
 | TOI `Inconsistent shift clocks` | 2007020051, 2008021076, 2010021076, 2012020030 | A shift printed as ending at `0:00 / 20:00`, with durations such as 42:52. None from 2013-14 on. Returned as a warning since #57 |
 
 ## Possible bugs
 
-- `ShotSummaryPlayer.total.EV|PP|SH` is the sum of the period rows. In SS-B games it therefore includes the stray shot, while `total.total` doesn't. The code comment attributes the problem to the `TOT` cells (#54), but in these games the `TOT` row is right.
-- SS rejects `1-0` (a goal without a shot) as unrepresentable; it could be a warning, since the team row is consistent.
+- `ShotSummaryPlayer.total.EV|PP|SH` is the sum of the period rows. In SS-B games it therefore includes the stray shot, while `total.total` doesn't. Decided in #63: kept as printed, with the period row's warning; the code comment and the type's doc comment now say so, with the scope of both defects (this document and `SHOT_SUMMARY_TOT_ROWS.md` differ a little on the later seasons: this one says 2019-20 to 2022-23, the #54 scans also found period-row strays in 5 of 33 games of 2023-24).
+- SS used to reject `1-0` (a goal without a shot). Since #62 it is returned as printed with a `Goals without shots in ...` warning, one per row.
 
 ## Fixture candidates
 

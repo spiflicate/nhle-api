@@ -9,9 +9,10 @@
  * unmapped or ambiguous number is a ParseError, never a guess. Every sum the
  * report implies (periods, strengths, situations, players) is checked; a
  * sum that doesn't add up is listed in `warnings`, with the figures as
- * printed. The one exception: the strength cells of a player's TOT row are
- * sometimes wrong in published reports, so a player's strength totals are
- * summed from the period rows and those cells are ignored.
+ * printed; so is a cell with more goals than shots (`1-0`). The one
+ * exception: the strength cells of a player's TOT row are sometimes wrong in
+ * published reports, so a player's strength totals are summed from the
+ * period rows and those cells are ignored (see `playerSummary`).
  */
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
@@ -36,7 +37,13 @@ import {
    runCheckedParser,
 } from './warnings.ts';
 
-/** Goals and shots on goal, from a printed `goals-shots` cell. A goal is also a shot. */
+/**
+ * Goals and shots on goal, from a printed `goals-shots` cell. A goal is also
+ * a shot, but a report can print a goal without one (`1-0`). Why isn't
+ * known (the play-by-play doesn't say whether the NHL scores such a goal as
+ * a shot), so it is returned as printed: `goals` can exceed `shots`, and
+ * `warnings` lists the row.
+ */
 export interface ShotCount {
    goals: number;
    shots: number;
@@ -82,6 +89,17 @@ export interface PlayerShotPeriod extends ShotsByStrength {
 /**
  * A skater (or goalie) with at least one row in the player summary.
  * Names are as printed (upper case); the report doesn't list goalie saves.
+ *
+ * `total` is the sum of `periods`, so it is only as reliable as those rows.
+ * In some published reports, mostly 2019-20 to 2022-23 and rarely later, a period row prints
+ * a shot in its `EV`, `PP` or `SH` cell that its own `total` cell doesn't
+ * have. That shot stays in the figures as printed, so the per-strength
+ * totals (`total.EV`, `total.PP`, `total.SH`) can add up to more than
+ * `total.total`, which is the one that matches the play-by-play. `warnings`
+ * shows it: `Strengths in player 6 ADAM LARSSON, period 2 don't add up`,
+ * and usually a `players of <team>, period 2 (EV) don't add up` for the
+ * team. Check the report's `warnings` before relying on a player's
+ * per-strength totals in those seasons.
  */
 export interface ShotSummaryPlayer {
    playerId: number;
@@ -149,15 +167,16 @@ function sum(counts: ShotCount[]): ShotCount {
    return counts.reduce(add, zero());
 }
 
-/** A `goals-shots` cell; an empty cell is zero. */
+/**
+ * A `goals-shots` cell; an empty cell is zero. More goals than shots (`1-0`)
+ * is returned as printed, not unreadable markup; `grid` warns about it.
+ */
 function count(value: string, where: string): ShotCount {
    if (value === '') return zero();
    const match = /^(\d{1,3})-(\d{1,3})$/.exec(value);
-   const goals = Number(match?.[1]);
-   const shots = Number(match?.[2]);
-   if (!match || goals > shots)
+   if (!match)
       throw new ParseError(`Invalid goals-shots ${value} in ${where}`);
-   return { goals, shots };
+   return { goals: Number(match[1]), shots: Number(match[2]) };
 }
 
 interface Row<K extends string> {
@@ -180,13 +199,27 @@ function grid<K extends string>(
             `Row has ${row.length} cells, expected ${header.length}, in ${where}`,
          );
       const [label = '', ...values] = row;
+      const counts = values.map((value) =>
+         count(value, `${where}, period ${label}`),
+      );
+      // One warning for the row, naming its cells: a goal without a shot
+      // is usually printed in a strength or situation cell and again in
+      // the row's TOT cell. The TOT row is left out, since its cells are
+      // sums of the period rows above it: a goal without a shot there that
+      // no period row has already shows up as a sum that doesn't add up.
+      const goalsOnly = counts.flatMap((c, i) =>
+         c.goals > c.shots
+            ? [`${header[i + 1]} ${c.goals}-${c.shots}`]
+            : [],
+      );
+      consistent(
+         label === 'TOT' || !goalsOnly.length,
+         `Goals without shots in ${where}, period ${label}: ${goalsOnly.join(', ')}`,
+      );
       return {
          label,
          values: Object.fromEntries(
-            values.map((value, i) => [
-               header[i + 1],
-               count(value, `${where}, period ${label}`),
-            ]),
+            counts.map((c, i) => [header[i + 1], c]),
          ) as Record<K, ShotCount>,
       };
    });
@@ -357,10 +390,29 @@ function playerSummary(
          `${where}, period ${period}`,
       ),
    }));
-   // The strength cells of a player's TOT row are not reliable (a stray count
-   // shows up in them in roughly one player per game, which the JSON
-   // play-by-play does not support), so the totals are summed from the
-   // period rows; the TOT cell is still checked against them.
+   // Published reports have a stray count in a strength cell of a player in
+   // two places, measured in docs/REPORT_INCONSISTENCIES.md (SS-B, #55) and
+   // docs/SHOT_SUMMARY_TOT_ROWS.md (#54):
+   //
+   // - A period row, mostly 2019-20 to 2022-23 and rarely later: SS-B found
+   //   21 of 317 sampled games (54 rows) in those seasons; the #54 samples
+   //   of about 19 games a season have it in 16 games of 2019-20, 7 of
+   //   2020-21 and a few after, and its scans in single games of 2021-22
+   //   and 2024-25 and in 5 of 33 games of 2023-24 (the two docs differ on
+   //   the later seasons, and the samples are small). The row's
+   //   EV + PP + SH is more than its own total cell, and that total
+   //   matches the play-by-play. Summing the period rows carries the stray
+   //   into total.EV, PP or SH, which can then exceed total.total. It is
+   //   returned as printed: `byStrength` has warned about the row.
+   // - The TOT row, scattered in 2020-21 and in roughly 40-75% of games
+   //   from 2021-22 to 2025-01-07, 1-9 players per affected game: the
+   //   row's EV + PP + SH is more than its total cell, and the period rows
+   //   agree with the play-by-play in 110 of 114 cells. The strength cells
+   //   of the TOT row are ignored, without a warning; its total cell is
+   //   still checked against the period rows.
+   //
+   // So the totals are summed from the period rows, and a stray in a
+   // period row, unlike one in a TOT row, shows in them.
    const total: ShotsByStrength = {
       EV: sum(periods.map((p) => p.EV)),
       PP: sum(periods.map((p) => p.PP)),
