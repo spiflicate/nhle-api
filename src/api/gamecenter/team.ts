@@ -20,11 +20,12 @@ import type {
    TeamStats,
    TeamStatsSeason,
 } from '#/types/index.ts';
-import { getCurrentNHLDate } from '#/utils/date.ts';
+import { getCurrentNHLDate, getCurrentNHLMonth } from '#/utils/date.ts';
 import {
    BaseParams,
    isParseError,
    NHLDate,
+   ScheduleMonthParams,
    ScheduleParams,
    TeamAbbrev as TeamAbbrevAT,
    TeamAndSeasonParams,
@@ -235,7 +236,7 @@ async function scheduleWeek(
    team: TeamAbbrev | string,
    date?: Date | string,
 ): Promise<APIResult<TeamScheduleWeek>> {
-   const parsed = ScheduleParams({ team, date, month: undefined });
+   const parsed = ScheduleParams({ team, date });
    if (isParseError(parsed)) {
       return {
          success: false,
@@ -251,8 +252,8 @@ async function scheduleWeek(
 /**
  * Get the team schedule for any month
  * @param team - The team abbreviation (e.g., 'TOR', 'MTL', 'NYR')
- * @param date - The date indicating the month to get the schedule for (string 'YYYY-MM').
- * Defaults to current month
+ * @param date - The month to get the schedule for, as a 'YYYY-MM' string.
+ * Defaults to the current NHL month
  * @returns A promise that resolves to the club schedule for the specified month
  *
  * @example
@@ -265,17 +266,17 @@ async function scheduleWeek(
  */
 async function scheduleMonth(
    team: TeamAbbrev,
-   date?: Date | string,
+   date?: string,
 ): Promise<APIResult<TeamScheduleMonth>>;
 async function scheduleMonth(
    team: string,
-   date?: Date | string,
+   date?: string,
 ): Promise<APIResult<TeamScheduleMonth>>;
 async function scheduleMonth(
    team: TeamAbbrev | string,
-   date?: Date | string,
+   date: string = getCurrentNHLMonth(),
 ): Promise<APIResult<TeamScheduleMonth>> {
-   const parsed = ScheduleParams({ team, month: date, date: undefined });
+   const parsed = ScheduleMonthParams({ team, month: date });
    if (isParseError(parsed)) {
       return {
          success: false,

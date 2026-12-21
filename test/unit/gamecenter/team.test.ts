@@ -15,7 +15,11 @@
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import * as team from '#/api/gamecenter/team.ts';
-import { getCurrentNHLDate, getCurrentSeason } from '#/utils/date.ts';
+import {
+   getCurrentNHLDate,
+   getCurrentNHLMonth,
+   getCurrentSeason,
+} from '#/utils/date.ts';
 import { expectSuccess, expectValidationError } from '../helpers.ts';
 
 describe('Team Module', () => {
@@ -310,13 +314,19 @@ describe('Team Module', () => {
          );
       });
 
-      test('month should accept Date object', async () => {
-         const teamParam = 'TOR';
-         const monthDate = new Date('2023-11-15');
-         const result = await team.schedule.month(teamParam, monthDate);
+      test('month should reject a Date object without a request', async () => {
+         const date: unknown = new Date(2023, 10, 15);
+         // @ts-expect-error a month is a 'YYYY-MM' string, not a Date
+         const result = await team.schedule.month('TOR', date);
+         expectValidationError(result);
+         expect(mockCalls).toHaveLength(0);
+      });
+
+      test('month should default to the current NHL month when omitted', async () => {
+         const result = await team.schedule.month('TOR');
          expectSuccess(result);
          expect(mockCalls[0]).toContain(
-            `club-schedule/${teamParam}/month/${monthDate.toISOString().slice(0, 7)}`,
+            `club-schedule/TOR/month/${getCurrentNHLMonth()}`,
          );
       });
 

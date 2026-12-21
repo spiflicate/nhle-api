@@ -4,7 +4,8 @@
  * These helpers define the calendar semantics used by NHL API parameters.
  * Calendar values are evaluated in Pacific time ({@link NHL_TIMEZONE}),
  * regardless of the process's local time zone. Use `getNHLDate` and
- * `getNHLMonth` when converting `Date` values for API calls.
+ * `getNHLMonth` for the NHL date or month at a moment, such as a game's
+ * start time. To choose a day or a month, write `'2024-01-05'` or `'2024-01'`.
  */
 
 /**
@@ -41,10 +42,13 @@ export const getNHLDate = (date: Date): string =>
 export const getCurrentNHLDate = (): string => getNHLDate(new Date());
 
 /**
- * Formats a date as the NHL API's `YYYY-MM` calendar parameter.
+ * Returns the NHL month at a moment, as `YYYY-MM`.
  *
- * The calendar month is resolved in {@link NHL_TIMEZONE}, not UTC.
- * @param date - A valid date to format.
+ * The calendar month is resolved in {@link NHL_TIMEZONE}, not UTC. Midnight
+ * on the 1st in a zone east of Pacific, such as `new Date(2024, 0, 1)` in
+ * Toronto, gives the month before (`'2023-12'`). For a chosen month, use the
+ * string `'2024-01'`.
+ * @param date - The moment, such as a game's start time.
  * @returns The month formatted as `YYYY-MM`.
  * @throws RangeError If `date` is invalid.
  */
