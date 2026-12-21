@@ -32,6 +32,11 @@ export interface GameTimes {
  * North American venues, plus Global Series games in Europe, which print
  * local time too. Any other abbreviation fails the parse rather than
  * risk a wrong UTC time.
+ *
+ * `PCT` and `ABT` are what Vancouver and Edmonton/Calgary reports print
+ * from November 1, 2026: the daylight-time offsets kept through the
+ * winter, so they match the API's `venueUTCOffset` (-07:00 and -06:00).
+ * `BST` is London 2007 (2007020001); no report has printed `GMT` yet.
  */
 export const ZONE_OFFSETS: Readonly<Record<string, number>> = {
    EST: -5,
@@ -42,10 +47,14 @@ export const ZONE_OFFSETS: Readonly<Record<string, number>> = {
    MDT: -6,
    PST: -8,
    PDT: -7,
+   PCT: -7,
+   ABT: -6,
    CET: 1,
    CEST: 2,
    EET: 2,
    EEST: 3,
+   GMT: 0,
+   BST: 1,
 };
 
 const MONTHS = [

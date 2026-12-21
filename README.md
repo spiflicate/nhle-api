@@ -200,7 +200,7 @@ const result = await reports.gameTimes(2026020180);
 
 The report prints 12-hour local times with a zone abbreviation and no am/pm:
 
-- Times convert to UTC for EST/EDT, CST/CDT, MST/MDT, PST/PDT, CET/CEST and EET/EEST. Any other abbreviation, or a time without one, gives a `ParseError` rather than a UTC time that could be wrong.
+- Times convert to UTC for EST/EDT, CST/CDT, MST/MDT, PST/PDT, PCT (Vancouver) and ABT (Edmonton, Calgary) since November 1, 2026, GMT/BST, CET/CEST and EET/EEST. Any other abbreviation, or a time without one, gives a `ParseError` rather than a UTC time that could be wrong.
 - The start is the am or pm reading that falls between 1 hour before and 6 hours after the scheduled start, and a `ParseError` when neither does. The end is the first matching time after the start, so an end past midnight falls on the next day.
 - The scheduled start comes from the game's boxscore, fetched alongside the report. Pass `scheduledStart` (e.g. `startTimeUTC` from a schedule you already have) to skip that request.
 
