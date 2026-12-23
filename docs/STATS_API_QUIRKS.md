@@ -35,7 +35,7 @@ All observations: live requests on 2026-12-18.
 | `and` must be lower case; `AND` is rejected | `GAME_TYPE` | Rewrites |
 | Strings must be double-quoted: `positionCode="C"` works, `positionCode='C'` is rejected | `CANONICAL` | Rewrites single quotes when the value contains no quote |
 | Values must have their field's type: numbers unquoted (`franchiseId="5"` is rejected), strings quoted (`positionCode=C` is rejected). `isRookie` is a string field whose values look like numbers: only `isRookie="1"` / `"0"` work | `VALUE` | Rewrites for the fields in [Filter fields](#filter-fields) (`isRookie=1` → `isRookie="1"`); for other fields, quotes a non-numeric unquoted value (see [Quoting unknown fields](#quoting-unknown-fields)) |
-| `or`, parentheses, `in` and `!=` are rejected | `OPERATOR` | Caller (left unchanged). Only `or` and parentheses outside quoted values count: `skaterFullName="Jack or Jill"` is still rewritten |
+| `or`, parentheses, `in` and `!=` are rejected | `OPERATOR` | `or`, parentheses and `in` give a `ValidationError` without a request; `!=` is left to the caller. Only `or` and parentheses outside quoted values count: `skaterFullName="Jack or Jill"` is still rewritten |
 | `playerId` and `gameId` filters are rejected, also with `isGame`/`isAggregate` | `GAME_OR_PLAYER_ID` | Caller |
 | `teamId` filters are rejected; use `franchiseId` | `TEAM` | Caller |
 | Stat thresholds (`gamesPlayed>=10`) are rejected here; put them in `factCayenneExp` | `UNSUPPORTED` | Caller |

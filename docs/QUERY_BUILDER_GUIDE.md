@@ -112,7 +112,7 @@ const result = await stats.skaters.getStatsWithBuilder("summary", (q) => ({
 
 ### What reports reject
 
-These fail with `ClientError: Unsupported request (<RULE>)`:
+`or()`, `group()` and `in()` in `cayenneExp` give a `ValidationError` that names them, without a request. The rest fail with `ClientError: Unsupported request (<RULE>)`:
 
 | Rejected | Do this instead |
 | --- | --- |
@@ -122,8 +122,6 @@ These fail with `ClientError: Unsupported request (<RULE>)`:
 | `playerId`, `gameId` | Filter the rows yourself. For one player, `gc.player.landing(playerId)` has career and season stats |
 | Stats in `cayenneExp` (`goals>20`) | `factCayenneExp` |
 | `limit` over 100, or `limit: -1` | Page with `start`; see the [README](../README.md#stats-stats-api) |
-
-The rule named in the error can mislead: `or`, groups and `in` next to `seasonId=20242025` give `(SEASON)`, because the library sends those expressions as written.
 
 [STATS_API_QUIRKS.md](STATS_API_QUIRKS.md) has every rule and its error.
 
