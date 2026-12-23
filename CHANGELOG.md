@@ -29,6 +29,10 @@ Other:
 - `gc.draft.rankings()` without a year gives the previous year's rankings while the API has none for the current year
 - `gc.misc.meta.playoffSeries()` without a year uses the current calendar year, like `gc.game.playoffBracket()`
 
+### Added
+
+- `createAbbrevNormalizer({ season, aliases })` in `nhle-api/toolkit`: a `normalizeAbbrev` for one season or data source. With a season, `WIN` and `WPG` give the code of the Jets who played in it. `aliases` adds a source's own codes and comes before every other rule
+
 ### Fixed
 
 - Years and seasons are accepted up to the current season, instead of stopping at 2025-26. `gc.game.playoffBracket(2027)` failed with a `ValidationError`, and `playoffBracket()` would have from January 1, 2027
