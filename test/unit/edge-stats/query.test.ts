@@ -3,6 +3,7 @@ import { statFieldType } from '#/api/edge-stats/field-types.ts';
 import {
    canonicalCayenneExp,
    canonicalFactCayenneExp,
+   cayenneOperatorError,
    factFilterError,
    reportParams,
    reportSort,
@@ -385,5 +386,34 @@ describe('reportParams', () => {
 
    test('leaves factCayenneExp out when not given', () => {
       expect('factCayenneExp' in reportParams({}, 'goalie')).toBeFalse();
+   });
+});
+
+describe('cayenneOperatorError', () => {
+   const season = 'seasonId=20242025 and gameTypeId=2';
+
+   test.each([
+      [`${season} or gameTypeId=3`, '`or`'],
+      [`${season} and positionCode in ("C","L")`, '`in`'],
+      [`${season} and (positionCode="C")`, 'parentheses'],
+      [
+         `${season} and (positionCode="C" or positionCode="L")`,
+         'parentheses or `or`',
+      ],
+      ['(gameTypeId=2)or(gameTypeId=3)', 'parentheses or `or`'],
+   ])('names the operator in %s', (exp, named) => {
+      expect(cayenneOperatorError(exp)).toStartWith(
+         `cayenneExp can't use ${named}:`,
+      );
+   });
+
+   test('accepts `and`, and operators inside quoted values or names', () => {
+      expect(cayenneOperatorError(undefined)).toBeUndefined();
+      expect(cayenneOperatorError(season)).toBeUndefined();
+      expect(
+         cayenneOperatorError(
+            `${season} and skaterFullName="Jack or Jill (in X)" and origin=1`,
+         ),
+      ).toBeUndefined();
    });
 });
