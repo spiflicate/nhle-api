@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `reports.gameSummary` during a game (#43):
+  - `stars` is empty until the stars are chosen. It used to hold the three placeholder rows the sheet prints during the game, with `.` as the player
+  - `venue` is read before attendance is printed, which can be after the final. It used to be `null` until then
+
 ## [0.10.0] - 2026-12-20
 
 ### Migration
