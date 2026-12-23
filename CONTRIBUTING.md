@@ -79,7 +79,7 @@ The issue closes once nothing is left. The run fails when the scan itself breaks
 
 ## Game Summary lifecycle capture
 
-`scripts/gs-capture/collect.ts` follows one game's Game Summary (GS) report from before it is published to the next day, to see how an unfinished report really looks (#43). The **GS capture** workflow runs it every ten minutes; each run is one tick, and the state and evidence are committed to the `gs-capture-data` branch, so collection doesn't depend on anyone's computer or session.
+`scripts/gs-capture/collect.ts` follows one game's Game Summary (GS) report from before it is published to the next day, to see how an unfinished report really looks (#43). The **GS capture** workflow runs it every ten minutes; each run is one tick, and the state and evidence are committed to the `gs-capture-data` branch by a separate job, the only one with write access, so collection doesn't depend on anyone's computer or session.
 
 - **Window:** from six hours before the scheduled start until an hour after the game is first seen final, then one snapshot a day after the start. The continuous window is capped at twelve hours and the campaign at 180 NHL requests, discovery, context and retries included; two are kept back for the next-day snapshot.
 - **Each tick** fetches the GS report and the game's landing JSON, whose state, period and clock are recorded as context. Context corroborates; it never replaces what the report printed.
