@@ -318,6 +318,32 @@ describe('HTML faceoff summary failures', () => {
       );
    });
 
+   it('puts period rows printed out of order (1, 3, 2, OT) in order', () => {
+      // 2007021076, saved 2026-12-22, whole
+      const report = parsed(
+         fixture('FS021076-2007-period-order.HTM'),
+         JSON.parse(fixture('roster-2007021076.json')),
+      );
+      expect(report.warnings).toEqual([]);
+      expect(
+         report.awayTeam.periods.map((p) => [p.period, p.total]),
+      ).toEqual([
+         [1, rec(9, 16)],
+         [2, rec(9, 21)],
+         [3, rec(11, 19)],
+         [4, rec(1, 4)],
+      ]);
+      expect(report.homeTeam.periods.map((p) => p.period)).toEqual([
+         1, 2, 3, 4,
+      ]);
+   });
+
+   it('fails on a repeated period', () => {
+      expect(parseError(edit(MODERN, />3<\/td>/, '>2</td>'))).toContain(
+         'Unexpected period "2"',
+      );
+   });
+
    it('fails on an unexpected period or strength label', () => {
       expect(parseError(edit(MODERN, />3<\/td>/, '>4</td>'))).toContain(
          'Unexpected period',

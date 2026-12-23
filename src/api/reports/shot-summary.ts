@@ -184,6 +184,12 @@ interface Row<K extends string> {
    values: Record<K, ShotCount>;
 }
 
+/** Sort key of a period label; `periodNumbers` rejects the ones it can't read. */
+function periodOrder(label: string): number {
+   if (label === 'OT') return 4;
+   return /^\d+$/.test(label) ? Number(label) : Number.MAX_SAFE_INTEGER;
+}
+
 /** A table of `Per` rows and `goals-shots` columns, ending with `TOT`. */
 function grid<K extends string>(
    table: string[][],
@@ -226,6 +232,8 @@ function grid<K extends string>(
    const total = parsed.pop();
    if (total?.label !== 'TOT' || !parsed.length)
       throw new ParseError(`Missing period rows or total in ${where}`);
+   // Some reports print the rows out of order (2007021076: 1, 3, 2, OT).
+   parsed.sort((a, b) => periodOrder(a.label) - periodOrder(b.label));
    return { periods: parsed, total: total.values };
 }
 

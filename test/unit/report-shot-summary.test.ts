@@ -398,6 +398,28 @@ describe('HTML shot summary parsing', () => {
       );
    });
 
+   it('puts period rows printed out of order (1, 3, 2, OT) in order', () => {
+      // 2007021076, saved 2026-12-22, whole
+      const report = parsed(
+         fixture('SS021076-2007-period-order.HTM'),
+         JSON.parse(fixture('roster-2007021076.json')),
+      );
+      expect(report.warnings).toEqual([]);
+      expect(
+         report.awayTeam.periods.map((p) => [p.period, p.total]),
+      ).toEqual([
+         [1, { goals: 0, shots: 6 }],
+         [2, { goals: 2, shots: 7 }],
+         [3, { goals: 0, shots: 11 }],
+         [4, { goals: 0, shots: 2 }],
+      ]);
+      for (const player of [
+         ...report.awayTeam.players,
+         ...report.homeTeam.players,
+      ])
+         expect(player.periods.map((p) => p.period)).toEqual([1, 2, 3, 4]);
+   });
+
    it('fails on a period that is not in sequence', () => {
       expect(
          parseError(LEGACY.replaceAll('>OT<', '>SO<'), LEGACY_ROSTER),
