@@ -1,11 +1,13 @@
 {
   "version": 1,
-  "status": "waiting",
+  "status": "stopped",
   "createdAt": "2026-12-23T00:21:21.237Z",
   "requests": 1,
   "maxRequests": 180,
-  "notes": [],
-  "updatedAt": "2026-12-23T00:22:17.913Z",
+  "notes": [
+    "2026-12-23T00:23:14.291Z: stopped, stopped by hand"
+  ],
+  "updatedAt": "2026-12-23T00:23:14.291Z",
   "game": {
     "id": 2026020601,
     "label": "TBL@FLA",
