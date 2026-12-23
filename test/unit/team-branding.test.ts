@@ -29,6 +29,45 @@ describe('Team Branding', () => {
       );
    });
 
+   test.each(['light', 'dark'] as const)(
+      'builds secondary %s logo URLs only where the logo exists',
+      (theme) => {
+         const available = Object.keys(TEAM_BRANDING).filter((team) => {
+            try {
+               getTeamLogoUrl(team, { theme, secondary: true });
+               return true;
+            } catch {
+               return false;
+            }
+         });
+         expect(available).toEqual(['CGY', 'WSH']);
+         for (const team of available) {
+            expect(getTeamLogoUrl(team, { theme, secondary: true })).toBe(
+               `https://assets.nhle.com/logos/nhl/svg/${team}_secondary_${theme}.svg`,
+            );
+         }
+      },
+   );
+
+   test('names the team and theme of a missing secondary logo', () => {
+      expect(() => getTeamLogoUrl('tb', { secondary: true })).toThrow(
+         new RangeError('No secondary light logo exists for TBL'),
+      );
+      expect(() =>
+         getTeamLogoUrl('TOR', { theme: 'dark', secondary: true }),
+      ).toThrow('No secondary dark logo exists for TOR');
+   });
+
+   test('builds primary logo URLs for every active team', () => {
+      for (const team of Object.keys(TEAM_BRANDING)) {
+         for (const theme of ['light', 'dark'] as const) {
+            expect(getTeamLogoUrl(team, { theme })).toBe(
+               `https://assets.nhle.com/logos/nhl/svg/${team}_${theme}.svg`,
+            );
+         }
+      }
+   });
+
    test('rejects unknown active team abbreviations for logo URLs', () => {
       expect(() => getTeamLogoUrl('XYZ')).toThrow(RangeError);
    });

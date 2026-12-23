@@ -106,6 +106,63 @@ describe('Date Utilities', () => {
       });
    });
 
+   test.each([
+      ['2024-07-01', '20242025'],
+      ['2024-06-30', '20232024'],
+      ['2024-01-01', '20232024'],
+      ['2024-02-29', '20232024'],
+      ['2024-07', '20242025'],
+      ['2024-06', '20232024'],
+   ])('getSeason reads the chosen date %s as written', (date, season) => {
+      expect(getSeason(date)).toBe(season);
+   });
+
+   test('getSeason reads a string with a time as a moment', () => {
+      expect(getSeason('2024-07-01T06:59:59Z')).toBe('20232024');
+      expect(getSeason('2024-07-01T07:00:00Z')).toBe('20242025');
+      expect(getSeason('2024-07-01T00:00:00-04:00')).toBe('20232024');
+   });
+
+   test.each([
+      '2024-02-31',
+      '2023-02-29',
+      '2024-06-31',
+      '2024-13-01',
+      '2024-00-10',
+      '2024-07-00',
+      '2024-13',
+      '2024-00',
+      'not a date',
+      '',
+   ])('getSeason rejects %p', (date) => {
+      expect(() => getSeason(date)).toThrow(RangeError);
+   });
+
+   // A process keeps one time zone, so each zone gets its own.
+   test.each(['UTC', 'Pacific/Kiritimati', 'Etc/GMT+12'])(
+      'getSeason reads a chosen date the same in %s',
+      (timeZone) => {
+         const script = `
+            import { getSeason } from '#/utils/date.ts';
+            console.log(
+               ['2024-07-01', '2024-06-30', '2024-07', '2024-06']
+                  .map(getSeason)
+                  .join(),
+            );
+         `;
+         const { stdout } = Bun.spawnSync(
+            [process.execPath, '-e', script],
+            {
+               cwd: import.meta.dir,
+               env: { ...process.env, TZ: timeZone },
+            },
+         );
+         expect(stdout.toString().trim()).toBe(
+            '20242025,20232024,20242025,20232024',
+         );
+      },
+   );
+
    test('date helpers reject invalid dates', () => {
       const invalidDate = new Date(Number.NaN);
 
