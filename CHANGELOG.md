@@ -10,12 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Migration
 
 - `reports.gameSummary`: read a goalie's decision from `decision`, not from the end of `name`. Code that builds `SummaryGoalie` objects must also set `decision` (#111)
+- `reports.gameSummary`: find unassisted goals by an empty `assists`, not by the text `unassisted` (#113)
 
 ### Changed
 
 Breaking:
 
 - `reports.gameSummary`: a goalie's `name` no longer ends with the decision once the game is final (`SOROKIN, ILYA (W)` is now `SOROKIN, ILYA`), so it is the same during and after the game. The decision is in the new `decision` field: `'W'`, `'L'`, `'OT'` (a regular-season overtime or shootout loss; in the playoffs it is `'L'`), or `null` before the final and for a goalie without one (#111)
+- `reports.gameSummary`: `assists` is empty for an unassisted goal. It used to be `['unassisted']`, so counting the entries gave the goal one assist (#113)
 
 ## [0.10.1] - 2026-12-22
 
