@@ -214,13 +214,18 @@ function periodTable(
       const label = columns[0] ?? '';
       const period =
          label === 'OT' ? 4 : /^[1-9]$/.test(label) ? Number(label) : 0;
-      if (period !== periods.length + 1 || (label === 'OT' && period !== 4))
+      if (!period || periods.some((row) => row.period === period))
          throw new ParseError(`Unexpected period "${label}" in ${where}`);
       periods.push({
          period,
          ...periodState(columns, `${where} P${label}`),
       });
    }
+   // Some reports print the rows out of order (2007021076: 1, 3, 2, OT).
+   periods.sort((a, b) => a.period - b.period);
+   const gap = periods.find((row, i) => row.period !== i + 1);
+   if (gap)
+      throw new ParseError(`Unexpected period "${gap.period}" in ${where}`);
    const last = table[table.length - 1] ?? [];
    if (periods.length < 3 || last.length !== 5 || last[0] !== 'TOT')
       throw new ParseError(`Missing period rows or TOT in ${where}`);

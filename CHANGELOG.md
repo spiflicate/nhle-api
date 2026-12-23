@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `reports.gameSummary` during a game (#43):
   - `stars` is empty until the stars are chosen. It used to hold the three placeholder rows the sheet prints during the game, with `.` as the player
   - `venue` is read before attendance is printed, which can be after the final. It used to be `null` until then
+- `reports.faceoffSummary` and `reports.shotSummary` read a report that prints its period rows out of order (2007021076), and return them in order. They used to fail with a `ParseError` (`Unexpected period`) (#64)
+- `reports.eventSummary` returns `toi: null` for a skater who dressed but had no shift, printed with `00:00` times and a blank average. It used to fail with a `ParseError` (`Invalid average shift`) (#64)
+- `stats.{skaters,goalies,teams}.getStats*`: a `cayenneExp` with `or`, a group or `in` fails with a `ValidationError` that names the operator, without a request. Next to `seasonId=X` it used to fail with `ClientError: Unsupported request (SEASON)`, which blamed the season (#103)
 
 ## [0.10.0] - 2026-12-20
 

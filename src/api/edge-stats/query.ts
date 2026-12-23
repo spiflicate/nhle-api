@@ -199,35 +199,45 @@ function compare(a: string, b: string): number {
 }
 
 /**
- * Whether the expression has `or` or parentheses outside quoted values.
- * Quoted values may contain both (`skaterFullName="Jack or Jill"`,
- * `teamFullName="X (Y)"`) and must not stop the rewriting.
+ * The operators outside quoted values that no report accepts (`or`, `in`
+ * and groups), in the order they appear. Quoted values may contain them
+ * (`skaterFullName="Jack or Jill"`, `teamFullName="X (Y)"`) and must not
+ * stop the rewriting.
  */
-function hasOrOrGroup(exp: string): boolean {
+function rejectedOperators(exp: string): string[] {
+   const found: string[] = [];
    let quote: string | null = null;
+   let inList = false;
    for (let i = 0; i < exp.length; i++) {
       const ch = exp[i] ?? '';
       if (quote) {
          if (ch === quote) quote = null;
       } else if (ch === '"' || ch === "'") {
          quote = ch;
-      } else if (ch === '(' || ch === ')') {
-         return true;
-      } else if (/\s/.test(ch) && /^\s+or\s/i.test(exp.slice(i))) {
-         return true;
+      } else if (ch === '(') {
+         inList = /\sin\s*$/i.test(exp.slice(0, i));
+         found.push(inList ? '`in`' : 'parentheses');
+      } else if (ch === ')') {
+         if (!inList) found.push('parentheses');
+         inList = false;
+      } else if (
+         /[\s)]/.test(exp[i - 1] ?? '') &&
+         /^or[\s(]/i.test(exp.slice(i))
+      ) {
+         found.push('`or`');
       }
    }
-   return false;
+   return unique(found);
 }
 
 /**
  * Split an `and`-only expression into conditions. `null` for an expression
  * with `or` or groups: the endpoints reject those (OPERATOR) and there is
- * no way to rewrite them without changing what they mean, so the caller
- * sends the expression as written and gets the endpoint's own error.
+ * no way to rewrite them without changing what they mean. In `cayenneExp`,
+ * `cayenneOperatorError` refuses them before any request.
  */
 function parseConditions(exp: string): Condition[] | null {
-   if (hasOrOrGroup(exp)) return null;
+   if (rejectedOperators(exp).length) return null;
    return splitAnd(exp).map(parseCondition);
 }
 
@@ -269,7 +279,7 @@ function rewriteConditions(
  * before `>=`.
  *
  * Expressions with `or` or parentheses outside quoted values are
- * returned unchanged; the endpoints reject them anyway (OPERATOR).
+ * returned unchanged; `getStats` refuses them (`cayenneOperatorError`).
  *
  * @example
  * canonicalCayenneExp('seasonId=20242025 and gameTypeId=2')
@@ -400,6 +410,21 @@ export function factFilterError(
 }
 
 /**
+ * Message for a `cayenneExp` that uses `or`, a group or `in`, or
+ * `undefined`. The endpoints reject all three, but not always by name:
+ * `seasonId=X` can't be rewritten into a range in such an expression, so
+ * the API would answer SEASON instead of OPERATOR (#103).
+ */
+export function cayenneOperatorError(
+   exp: string | undefined,
+): string | undefined {
+   const operators = rejectedOperators(exp?.trim() ?? '');
+   return operators.length
+      ? `cayenneExp can't use ${operators.join(' or ')}: reports only accept conditions joined with \`and\`. Make one request per value instead.`
+      : undefined;
+}
+
+/**
  * The failure to return for report parameters that must not be sent, or
  * `undefined`. `getStats` in skaters/goalies/teams calls this before
  * fetching and returns the error without making a request.
@@ -412,10 +437,9 @@ export function reportParamsError(
    report: string,
    endpoint: string,
 ): ValidationError | undefined {
-   const message = factFilterError(
-      params.factCayenneExp,
-      reportRef(kind, report),
-   );
+   const message =
+      cayenneOperatorError(params.cayenneExp) ??
+      factFilterError(params.factCayenneExp, reportRef(kind, report));
    return message === undefined
       ? undefined
       : new ValidationError(message, { endpoint });

@@ -246,6 +246,15 @@ function toi(
 ): EventSummaryToi | null {
    const printed = c.slice(offset, offset + 6);
    if (printed.every((value) => value === '')) return null;
+   // A skater who dressed but had no shift can be printed with 00:00 times
+   // and a blank shift count and average (2007020051).
+   const [, shifts, average] = printed;
+   if (
+      shifts === '' &&
+      average === '' &&
+      printed.every((value) => value === '' || value === '00:00')
+   )
+      return null;
    const result: EventSummaryToi = {
       total: clock(printed[0], `time on ice for ${what}`),
       shifts: count(printed[1], `shifts for ${what}`),
