@@ -14,8 +14,10 @@
 #
 # State and evidence live on the gs-capture-data branch (created on the
 # first run), committed after every tick, so nothing depends on a
-# runner or a session staying up. Each run also uploads the active
-# campaign as an artifact, kept 90 days, even when the tick fails.
+# runner or a session staying up. A second job does the push, so the job
+# that runs the dependencies' code can't write to the repository. The
+# data passes between them as an artifact, kept 90 days, which is
+# uploaded even when the tick fails.
 #
 # Scheduled runs are best effort: GitHub can start them late or skip
 # them under load, and turns schedules off after 60 days without
@@ -38,36 +40,57 @@ on:
         required: false
         default: ''
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: gs-capture
   cancel-in-progress: false
+
+env:
+  DATA_BRANCH: gs-capture-data
 
 jobs:
   tick:
     if: github.event_name == 'workflow_dispatch' || vars.GS_CAPTURE == 'on'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      data: ${{ steps.data.outputs.artifact-id }}
     env:
       DATA: gs-capture-data
-      DATA_BRANCH: gs-capture-data
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      # ls-remote exits with 2 when the branch doesn't exist, which is
+      # normal on the first run. Any other failure must stop the run, or
+      # the tick would start from an empty state. The repository is
+      # public, so this needs no token.
+      - name: Look for the data branch
+        id: branch
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          code=0
+          git ls-remote --exit-code --heads "$REPO_URL" \
+            "refs/heads/$DATA_BRANCH" > /dev/null || code=$?
+          case $code in
+            0) echo "exists=true" >> "$GITHUB_OUTPUT" ;;
+            2) echo "exists=false" >> "$GITHUB_OUTPUT" ;;
+            *) exit "$code" ;;
+          esac
+      - uses: actions/checkout@v4
+        if: steps.branch.outputs.exists == 'true'
+        with:
+          ref: ${{ env.DATA_BRANCH }}
+          path: ${{ env.DATA }}
+          persist-credentials: false
+
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
-
-      - name: Check out the data branch
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          if git fetch origin "$DATA_BRANCH"; then
-            git worktree add "$DATA" "origin/$DATA_BRANCH"
-            git -C "$DATA" checkout -B "$DATA_BRANCH"
-          else
-            git worktree add --orphan -b "$DATA_BRANCH" "$DATA"
-          fi
 
       - name: Run the collector
         env:
@@ -80,26 +103,56 @@ jobs:
           fi
           bun scripts/gs-capture/collect.ts "${args[@]}"
 
-      - name: Commit the observations
+      - name: Show the campaign's summary
         if: always()
         run: |
-          cd "$DATA"
+          active=$(cat "$DATA/ACTIVE" 2>/dev/null || true)
+          if [ -n "$active" ] && [ -f "$DATA/$active/summary.md" ]; then
+            cat "$DATA/$active/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        id: data
+        if: always()
+        with:
+          name: gs-capture-${{ github.run_id }}
+          path: ${{ env.DATA }} # .git is left out, like every hidden file
+          retention-days: 90
+          if-no-files-found: ignore
+
+  push:
+    needs: tick
+    # Also after a failed tick, to keep what it observed
+    if: ${{ !cancelled() && needs.tick.outputs.data != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # the gs-capture-data branch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: gs-capture-${{ github.run_id }}
+          path: observed
+      - name: Commit the observations
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          code=0
+          git ls-remote --exit-code --heads origin \
+            "refs/heads/$DATA_BRANCH" > /dev/null || code=$?
+          case $code in
+            0)
+              git fetch --depth=1 origin "$DATA_BRANCH"
+              git worktree add -B "$DATA_BRANCH" data FETCH_HEAD
+              ;;
+            2) git worktree add --orphan -b "$DATA_BRANCH" data ;;
+            *) exit "$code" ;;
+          esac
+          cp -R observed/. data
+          cd data
           git add -A
           if ! git diff --cached --quiet; then
             git commit -q -m "GS capture: ${{ github.event_name }} run ${{ github.run_id }}"
             git push origin "$DATA_BRANCH"
           fi
-          active=$(cat ACTIVE 2>/dev/null || true)
-          if [ -n "$active" ] && [ -f "$active/summary.md" ]; then
-            cat "$active/summary.md" >> "$GITHUB_STEP_SUMMARY"
-          fi
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gs-capture-${{ github.run_id }}
-          path: |
-            ${{ env.DATA }}
-            !${{ env.DATA }}/.git
-          retention-days: 90
-          if-no-files-found: ignore
