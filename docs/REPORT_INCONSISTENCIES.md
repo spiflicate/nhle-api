@@ -64,8 +64,9 @@ Verdict: leave to callers (the warning says which pairing).
 | Failure | Games | Cause |
 |---|---|---|
 | Bilingual English/French layout | 2007020359, 2007030111, 2009020051, 2011020154, 2011020256, 2011020666, 2013020461, 2013030312 | Ottawa and Montreal home games, 2007-08 to 2013-14. ES, FS, FC, SS and TOI all fail. An unsupported layout, not a data fault |
-| ES `Invalid average shift` | 2007020051 | A player with no shifts prints a blank average |
-| FS and SS period order | 2007021076 | Period rows printed 1, 3, 2, OT |
+| ES `Invalid average shift` (fixed in #64: `toi` is `null`) | 2007020051 | A player with no shifts prints a blank average. The game still can't be read: early 2007-08 sheets have no shots or faceoff summary, and ES is supported from 2008-09 on |
+| FS and SS period order (fixed in #64: returned in order) | 2007021076 | Period rows printed 1, 3, 2, OT |
+| TOI `no player headings` | 2008030311 | The NHL published both reports with a header and no players or shifts, so there is nothing to read. The `charset=UTF-16` in their header is wrong but harmless: they are plain ASCII |
 | SS `Invalid goals-shots 1-0` (fixed in #62: returned as printed, with a warning) | 2020020398 (also 2020030114, 2024020794 in the #53 sample) | An empty-net goal printed `1-0` in the player row; the team row counts it as a shot. The other 85 empty-net goals in the sample print `1-1` |
 | TOI `Inconsistent shift clocks` | 2007020051, 2008021076, 2010021076, 2012020030 | A shift printed as ending at `0:00 / 20:00`, with durations such as 42:52. None from 2013-14 on. Returned as a warning since #57 |
 

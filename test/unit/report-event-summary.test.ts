@@ -190,6 +190,24 @@ describe('HTML event summary parsing', () => {
       expect(player(report, 'homeTeam', 30).giveaways).toBe(1);
    });
 
+   it('gives no time on ice for a skater without a shift, printed as 00:00 with a blank average', () => {
+      // As 2007020051 prints #10 BOCHENSKI
+      let html = change(MODERN, 'FREDERIC, TRENT', '>09:35<', '>00:00<');
+      html = change(html, 'FREDERIC, TRENT', '>14<', '>&nbsp;<');
+      html = change(html, 'FREDERIC, TRENT', '>00:41<', '>&nbsp;<');
+      html = change(html, 'FREDERIC, TRENT', '>00:16<', '>00:00<');
+      html = change(html, 'FREDERIC, TRENT', '>09:19<', '>00:00<');
+      expect(player(parsed(html), 'awayTeam', 10).toi).toBeNull();
+   });
+
+   it('fails on a blank average for a skater with ice time', () => {
+      const html = change(MODERN, 'FREDERIC, TRENT', '>00:41<', '>&nbsp;<');
+      const result = parseEventSummary(MODERN_GAME, html, MODERN_ROSTER);
+      expect(result.success).toBeFalse();
+      if (!result.success)
+         expect(result.error.message).toContain('Invalid average shift');
+   });
+
    it('reads totals, the team penalty row and the summaries', () => {
       const { awayTeam, homeTeam } = parsed();
       expect(awayTeam.teamPenalty).toEqual({

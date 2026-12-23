@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `reports.faceoffSummary` and `reports.shotSummary` read a report that prints its period rows out of order (2007021076), and return them in order. They used to fail with a `ParseError` (`Unexpected period`) (#64)
+- `reports.eventSummary` returns `toi: null` for a skater who dressed but had no shift, printed with `00:00` times and a blank average. It used to fail with a `ParseError` (`Invalid average shift`) (#64)
+
 ## [0.10.0] - 2026-12-20
 
 ### Migration
