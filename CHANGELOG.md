@@ -34,7 +34,7 @@ Other:
 - Years and seasons are accepted up to the current season, instead of stopping at 2025-26. `gc.game.playoffBracket(2027)` failed with a `ValidationError`, and `playoffBracket()` would have from January 1, 2027
 - Functions that take a team ID accept 68, the Utah Mammoth
 - `getSeason` uses a `'YYYY-MM-DD'` or `'YYYY-MM'` string as written, so `'2024-07-01'` gives `20242025` (it gave `20232024`), and an impossible date such as `'2024-02-31'` throws a `RangeError`
-- `normalizeAbbrev` recognizes `L.A.`, `N.J.`, `S.J.` and `T.B.` with the final period
+- `normalizeAbbrev` recognizes `L.A.`, `N.J.`, `S.J.` and `T.B.` with the final period, and more codes used by CBS, PuckPedia, Hockey-Reference and older Yahoo data: `ANH`, `CLB`, `LV`, `NAS`, `UTH`, `VEG` and `WAS`. It also ignores surrounding spaces
 - `resolvePath` replaces every copy of a placeholder, and inserts values as written, including `$&` and `{other}`
 
 ## [0.10.1] - 2026-12-22
