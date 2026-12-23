@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `stats.{skaters,goalies,teams}.getStats*`: a `cayenneExp` with `or`, a group or `in` fails with a `ValidationError` that names the operator, without a request. Next to `seasonId=X` it used to fail with `ClientError: Unsupported request (SEASON)`, which blamed the season (#103)
+
 ## [0.10.0] - 2026-12-20
 
 ### Migration
