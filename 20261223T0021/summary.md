@@ -1,8 +1,8 @@
 # Game Summary capture
 
-No game picked yet.
+Game 2026020601 TBL@FLA, scheduled 2026-12-26T23:00:00Z (picked by schedule at 2026-12-23T00:22:17.891Z).
 
-Status: **selecting**. Requests: 0 of 180. Observations: 0.
+Status: **waiting**. Requests: 1 of 180. Observations: 1.
 
 ## Stages
 

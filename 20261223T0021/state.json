@@ -1,9 +1,16 @@
 {
   "version": 1,
-  "status": "selecting",
+  "status": "waiting",
   "createdAt": "2026-12-23T00:21:21.237Z",
-  "requests": 0,
+  "requests": 1,
   "maxRequests": 180,
   "notes": [],
-  "updatedAt": "2026-12-23T00:21:21.237Z"
+  "updatedAt": "2026-12-23T00:22:17.913Z",
+  "game": {
+    "id": 2026020601,
+    "label": "TBL@FLA",
+    "startTimeUTC": "2026-12-26T23:00:00Z",
+    "selectedAt": "2026-12-23T00:22:17.891Z",
+    "selectedBy": "schedule"
+  }
 }
