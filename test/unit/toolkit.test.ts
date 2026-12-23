@@ -3,6 +3,7 @@ import { relative, resolve } from 'node:path';
 // Types leave nothing to check at runtime: `bun run typecheck` fails here if
 // the toolkit stops exporting one.
 import type {
+   AbbrevNormalizerOptions,
    CayenneCondition,
    CayenneExpression,
    CayenneGroup,
@@ -15,6 +16,7 @@ import type {
 import * as toolkit from '#/toolkit.ts';
 
 export type ToolkitTypes = [
+   AbbrevNormalizerOptions,
    CayenneCondition,
    CayenneExpression,
    CayenneGroup,
@@ -69,6 +71,7 @@ describe('nhle-api/toolkit', () => {
          'NHL_TIMEZONE',
          'TEAM_BRANDING',
          'buildCayenneExp',
+         'createAbbrevNormalizer',
          'createCayenneQuery',
          'getCurrentNHLDate',
          'getCurrentNHLMonth',
