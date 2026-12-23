@@ -458,6 +458,50 @@ describe('Game Summary finals settling', () => {
       expect(settled.stars).toHaveLength(3);
    });
 
+   it('returns decisions apart from the names, which stay the same', () => {
+      const goalies = (file: string) => {
+         const { away, home } = summary(file).goalies;
+         return [...away, ...home]
+            .filter((g) => g.kind !== 'empty-net')
+            .map((g) => [g.name, g.decision]);
+      };
+      expect(goalies('GS020204-first-final.HTM')).toEqual([
+         ['DAWS, NICO', null],
+         ['SKINNER, STUART', null],
+         ['TEAM TOTALS', null],
+         ['HILDEBY, DENNIS', null],
+         ['VASILEVSKIY, ANDREI', null],
+         ['TEAM TOTALS', null],
+      ]);
+      expect(goalies('GS020204-settled-final.HTM')).toEqual([
+         ['DAWS, NICO', null],
+         ['SKINNER, STUART', 'L'],
+         ['TEAM TOTALS', null],
+         ['HILDEBY, DENNIS', null],
+         ['VASILEVSKIY, ANDREI', 'W'],
+         ['TEAM TOTALS', null],
+      ]);
+   });
+
+   it('keeps the names from a live sheet to its final', () => {
+      const names = (stage: string) =>
+         summary(`GS020210-${stage}.HTM`)
+            .goalies.away.filter((g) => g.kind === 'goalie')
+            .map((g) => g.name);
+      expect(names('live-ot')).toEqual(names('final-attendance'));
+   });
+
+   it('reads an overtime or shootout loss as OT', () => {
+      const decisions = (file: string) => {
+         const { away, home } = summary(file).goalies;
+         return [...away, ...home].flatMap((g) => g.decision ?? []);
+      };
+      expect(decisions('GS020674-final-ot.HTM')).toEqual(['OT', 'W']);
+      expect(decisions('GS020673-final-so.HTM')).toEqual(['W', 'OT']);
+      // A playoff overtime loss is a plain loss
+      expect(decisions('GS030157-final-2ot.HTM')).toEqual(['L', 'W']);
+   });
+
    it('turns a backup goalie from 00:00 to blank after the first final', () => {
       const toi = (file: string) =>
          summary(file).goalies.home.find((g) => g.sweaterNumber === 31)

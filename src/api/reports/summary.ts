@@ -65,7 +65,15 @@ export interface SummaryStrength {
 export interface SummaryGoalie {
    kind: 'goalie' | 'empty-net' | 'team-total';
    sweaterNumber: number | null;
+   /** As printed, without the decision, e.g. `SOROKIN, ILYA`. */
    name: string;
+   /**
+    * `W`, `L` or `OT`, printed after the name once the game is final. `OT` is
+    * a regular-season overtime or shootout loss; a playoff overtime loss is
+    * `L`. Null until it is printed, for a goalie without a decision, and for
+    * the empty-net and team-total rows.
+    */
+   decision: 'W' | 'L' | 'OT' | null;
    timeOnIce: {
       evenStrength: string | null;
       powerPlay: string | null;
@@ -333,6 +341,21 @@ function checkGoalies(
    }
 }
 
+/** `SOROKIN, ILYA (W)` to the name and the decision. */
+function splitDecision(
+   printed: string,
+): Pick<SummaryGoalie, 'name' | 'decision'> {
+   for (const decision of ['W', 'L', 'OT'] as const) {
+      const suffix = `(${decision})`;
+      if (printed.endsWith(suffix))
+         return {
+            name: printed.slice(0, -suffix.length).trimEnd(),
+            decision,
+         };
+   }
+   return { name: printed, decision: null };
+}
+
 /**
  * The venue of a sheet with no attendance line yet: the header prints it
  * alone, on the line after the date.
@@ -521,7 +544,7 @@ export function parseGameSummary(
          goalies[side].push({
             kind,
             sweaterNumber: kind === 'goalie' ? integer(values[0]) : null,
-            name: values[offset - 1] ?? '',
+            ...splitDecision(values[offset - 1] ?? ''),
             timeOnIce: {
                evenStrength: values[offset] || null,
                powerPlay: values[offset + 1] || null,

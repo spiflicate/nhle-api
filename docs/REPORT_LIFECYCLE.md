@@ -173,12 +173,10 @@ publication to the next day:
 - An unsuccessful penalty shot stays in `goals` with `penaltyShot: 'missed'`
   and `number: null`. The scoring table prints it as `- | 2 | 11:18 | EV-PS |
   CHI | 91 F.NAZAR | Unsuccessful Penalty Shot | 91 | 36`.
+- A goalie's decision, printed after the name (`SOROKIN, ILYA (W)`), is
+  returned as `decision`, so `name` is the same before and after the final.
 
-Still as printed:
-
-- A goalie's decision is part of `name` once the sheet prints it
-  (`SOROKIN, ILYA (W)`), so the name changes after the final (#111).
-- `unassisted` is returned as an assist.
+Still as printed: `unassisted` is returned as an assist (#113).
 
 ## Second night: 11 games (2026-10-29/30)
 
