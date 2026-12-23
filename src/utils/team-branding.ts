@@ -10,6 +10,10 @@ export type TeamLogoTheme = 'light' | 'dark';
 /** Options for building an official NHL team logo URL. */
 export interface TeamLogoOptions {
    theme?: TeamLogoTheme;
+   /**
+    * Ask for the secondary logo. Only some teams have one (currently CGY and
+    * WSH); {@link getTeamLogoUrl} throws for the rest.
+    */
    secondary?: boolean;
 }
 
@@ -353,6 +357,17 @@ export const HISTORICAL_TEAM_COLORS = {
 const NHL_LOGO_ASSET_URL = 'https://assets.nhle.com/logos/nhl/svg';
 
 /**
+ * Teams with a secondary logo on the NHL asset server, by theme. Every other
+ * secondary logo URL returns 404. Checked for all 32 teams on 2026-12-23.
+ */
+const SECONDARY_LOGO_TEAMS: Readonly<
+   Record<TeamLogoTheme, readonly ActiveTeamAbbreviation[]>
+> = {
+   light: ['CGY', 'WSH'],
+   dark: ['CGY', 'WSH'],
+};
+
+/**
  * Returns current branding for an active team abbreviation.
  *
  * Alternate abbreviations such as `TB`, `LA`, and `UTAH` are normalized before
@@ -370,7 +385,12 @@ export function getTeamBranding(
 /**
  * Builds an official NHL SVG logo URL for an active team.
  *
- * @throws {RangeError} If `abbreviation` is not an active NHL team.
+ * Every active team has a primary logo. Secondary logos exist only for some
+ * teams (currently CGY and WSH, in both themes). The primary logo is never
+ * substituted for a missing one.
+ *
+ * @throws {RangeError} If `abbreviation` is not an active NHL team, or if
+ * `secondary` is set and the team has no secondary logo in the theme.
  */
 export function getTeamLogoUrl(
    abbreviation: string,
@@ -386,6 +406,14 @@ export function getTeamLogoUrl(
    }
 
    const theme = options.theme ?? 'light';
+   if (
+      options.secondary &&
+      !SECONDARY_LOGO_TEAMS[theme].includes(normalized)
+   ) {
+      throw new RangeError(
+         `No secondary ${theme} logo exists for ${normalized}`,
+      );
+   }
    const secondary = options.secondary ? '_secondary' : '';
    return `${NHL_LOGO_ASSET_URL}/${normalized}${secondary}_${theme}.svg`;
 }
