@@ -96,8 +96,13 @@ export interface GameSummary extends ReportWarnings {
    times: GameTimes;
    awayTeam: SummaryTeam;
    homeTeam: SummaryTeam;
+   /** Null until it is printed, which can be after the final. */
    attendance: number | null;
    venue: string | null;
+   /**
+    * As printed, e.g. `Period 2 (09:49 Remaining)`, `End of Period 1` or
+    * `Final`; empty until shortly before the puck drops.
+    */
    status: string;
    /** Includes the deciding SO entry if printed; not a reconstructed goal feed. */
    goals: SummaryGoal[];
@@ -112,6 +117,10 @@ export interface GameSummary extends ReportWarnings {
       standbyReferees: string[];
       standbyLinespeople: string[];
    };
+   /**
+    * Empty until the stars are chosen. The placeholder rows printed during
+    * the game, which name only a team, are left out.
+    */
    stars: SummaryStar[];
 }
 
@@ -324,6 +333,20 @@ function checkGoalies(
    }
 }
 
+/**
+ * The venue of a sheet with no attendance line yet: the header prints it
+ * alone, on the line after the date.
+ */
+function venueAlone(info: string[]): string | null {
+   const date = info.findIndex((value) =>
+      /^\w+day,\s+\w+\s+\d{1,2},\s+\d{4}$/.test(value),
+   );
+   const next = date >= 0 ? info[date + 1] : undefined;
+   return next && !/^(?:Start|End|Game|Attendance)\b/.test(next)
+      ? next
+      : null;
+}
+
 export function parseGameSummary(
    gameId: number,
    html: string,
@@ -363,7 +386,10 @@ export function parseGameSummary(
       };
       const info = rows(byId('GameInfo')).flat();
       const attendance = info
-         .map((value) => /^Attendance\s+([\d,]+)\s+at\s+(.+)$/.exec(value))
+         // Printed without the number until it is known: `Attendance at X`
+         .map((value) =>
+            /^Attendance\s+(?:([\d,]+)\s+)?at\s+(.+)$/.exec(value),
+         )
          .find(Boolean);
       const scoring = required(
          matching(['G', 'Per', 'Time', 'Str', 'Team'])[0],
@@ -540,14 +566,18 @@ export function parseGameSummary(
          /^1\.$/.test(rows(table)[0]?.[0] ?? ''),
       );
       const stars = starTable
-         ? rows(starTable).map((row) => {
+         ? rows(starTable).flatMap((row) => {
               width(row, 4);
-              return {
-                 rank: integer(row[0]?.replace('.', '')),
-                 team: row[1] ?? '',
-                 position: row[2] ?? '',
-                 player: row[3] ?? '',
-              };
+              // A placeholder, e.g. `1. BUF .`: no position, no player
+              if (!row[2] && /^\.?$/.test(row[3] ?? '')) return [];
+              return [
+                 {
+                    rank: integer(row[0]?.replace('.', '')),
+                    team: row[1] ?? '',
+                    position: row[2] ?? '',
+                    player: row[3] ?? '',
+                 },
+              ];
            })
          : [];
       const summary: Omit<GameSummary, 'warnings'> = {
@@ -556,10 +586,10 @@ export function parseGameSummary(
          times: times.data,
          awayTeam: team('Visitor'),
          homeTeam: team('Home'),
-         attendance: attendance
-            ? integer(attendance[1]?.replaceAll(',', ''))
+         attendance: attendance?.[1]
+            ? integer(attendance[1].replaceAll(',', ''))
             : null,
-         venue: attendance?.[2] ?? null,
+         venue: attendance?.[2] ?? venueAlone(info),
          status: required(info[info.length - 1], 'status'),
          goals,
          penalties,
