@@ -10,12 +10,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Migration
 
 - `reports.gameSummary`: read a goalie's decision from `decision`, not from the end of `name`. Code that builds `SummaryGoalie` objects must also set `decision` (#111)
+- `NHL.TeamsEnum.UTA` is now 68, the Utah Mammoth. For the 2024-25 Utah Hockey Club (59), use `NHL.InactiveTeamsEnum.UTA`
 
 ### Changed
 
 Breaking:
 
 - `reports.gameSummary`: a goalie's `name` no longer ends with the decision once the game is final (`SOROKIN, ILYA (W)` is now `SOROKIN, ILYA`), so it is the same during and after the game. The decision is in the new `decision` field: `'W'`, `'L'`, `'OT'` (a regular-season overtime or shootout loss; in the playoffs it is `'L'`), or `null` before the final and for a goalie without one (#111)
+- `NHL.TeamsEnum.UTA` is 68 (was 59), and `NHL.TeamsReverseEnum[59]` is gone. 59 is now in `NHL.InactiveTeamsEnum`, also as `UTA`, so an object made by spreading both enums keeps only one of the IDs
+- `NHL.SeasonsArray` is typed `readonly number[]`, not a tuple of literal seasons, because it now follows the current season
+- `NHL.CURRENT.SEASON` and `NHL.CURRENT.YEAR` are read from the clock each time and can't be assigned. `CURRENT.YEAR` is the year the current season ends in (2027 for 2026-27)
+
+Other:
+
+- `gc.draft.picks()` without a year gives the draft held in the year the current season started
+- `gc.draft.rankings()` without a year gives the previous year's rankings while the API has none for the current year
+- `gc.misc.meta.playoffSeries()` without a year uses the current calendar year, like `gc.game.playoffBracket()`
+
+### Fixed
+
+- Years and seasons are accepted up to the current season, instead of stopping at 2025-26. `gc.game.playoffBracket(2027)` failed with a `ValidationError`, and `playoffBracket()` would have from January 1, 2027
+- Functions that take a team ID accept 68, the Utah Mammoth
 
 ## [0.10.1] - 2026-12-22
 

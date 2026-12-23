@@ -2,7 +2,7 @@ import type { GameState } from '#/types/responses/gamecenter/common.ts';
 import { getCurrentSeason } from '#/utils/date.ts';
 
 // Values are based on the NHL API documentation and other sources.
-// Last updated: 2025-10-23
+// Last updated: 2026-12-23
 
 /**
  * All valid NHL team abbreviations and their corresponding team IDs.
@@ -62,8 +62,11 @@ export const TeamsEnum = {
    TBL: 14,
    /** Toronto Maple Leafs */
    TOR: 10,
-   /** Utah Hockey Club */
-   UTA: 59,
+   /**
+    * Utah Mammoth (2025-26 on). The 2024-25 Utah Hockey Club was also `UTA`,
+    * with ID 59: see {@link InactiveTeamsEnum}.
+    */
+   UTA: 68,
    /** Vancouver Canucks */
    VAN: 23,
    /** Vegas Golden Knights */
@@ -83,6 +86,9 @@ export const TeamsReverseEnum = Object.fromEntries(
 
 /**
  * All inactive NHL teams and their corresponding team IDs.
+ *
+ * `UTA` is a key here and in {@link TeamsEnum}, with a different ID in each.
+ * Spreading both into one object keeps only one of the two IDs.
  */
 export const InactiveTeamsEnum = {
    /** Atlanta Flames (not active) */
@@ -137,6 +143,8 @@ export const InactiveTeamsEnum = {
    TAN: 57,
    /** Toronto St. Patricks - (not active) */
    TSP: 58,
+   /** Utah Hockey Club (2024-25), now the Utah Mammoth - (not active) */
+   UTA: 59,
    /** Winnipeg Jets (original franchise) - (not active) */
    WIN: 33,
 } as const;
@@ -147,27 +155,23 @@ export const InactiveTeamsReverseEnum = Object.fromEntries(
    (typeof InactiveTeamsEnum)[keyof typeof InactiveTeamsEnum],
    keyof typeof InactiveTeamsEnum
 >;
+/** The year the current season ends in, such as 2027 for 2026-27 */
+const currentEndYear = (): number => Number(getCurrentSeason().slice(4));
+
+const FIRST_START_YEAR = 1917;
+/** The 2004-05 season was lost to a lockout */
+const LOCKOUT_START_YEAR = 2004;
+
 /**
- * All valid NHL seasons in yyyyYYYY format.
+ * All NHL seasons in yyyyYYYY format, from 1917-18 to the current one (as of
+ * when this module was loaded).
  */
-export const SeasonsArray = [
-   19171918, 19181919, 19191920, 19201921, 19211922, 19221923, 19231924,
-   19241925, 19251926, 19261927, 19271928, 19281929, 19291930, 19301931,
-   19311932, 19321933, 19331934, 19341935, 19351936, 19361937, 19371938,
-   19381939, 19391940, 19401941, 19411942, 19421943, 19431944, 19441945,
-   19451946, 19461947, 19471948, 19481949, 19491950, 19501951, 19511952,
-   19521953, 19531954, 19541955, 19551956, 19561957, 19571958, 19581959,
-   19591960, 19601961, 19611962, 19621963, 19631964, 19641965, 19651966,
-   19661967, 19671968, 19681969, 19691970, 19701971, 19711972, 19721973,
-   19731974, 19741975, 19751976, 19761977, 19771978, 19781979, 19791980,
-   19801981, 19811982, 19821983, 19831984, 19841985, 19851986, 19861987,
-   19871988, 19881989, 19891990, 19901991, 19911992, 19921993, 19931994,
-   19941995, 19951996, 19961997, 19971998, 19981999, 19992000, 20002001,
-   20012002, 20022003, 20032004, 20052006, 20062007, 20072008, 20082009,
-   20092010, 20102011, 20112012, 20122013, 20132014, 20142015, 20152016,
-   20162017, 20172018, 20182019, 20192020, 20202021, 20212022, 20222023,
-   20232024, 20242025, 20252026,
-] as const;
+export const SeasonsArray: readonly number[] = Array.from(
+   { length: currentEndYear() - FIRST_START_YEAR },
+   (_, i) => FIRST_START_YEAR + i,
+)
+   .filter((year) => year !== LOCKOUT_START_YEAR)
+   .map((year) => year * 10000 + year + 1);
 
 /**
  * All valid NHL playoff series letters.
@@ -303,14 +307,19 @@ export const START_YEAR = YEAR_RANGE.START;
 export const END_YEAR = YEAR_RANGE.END;
 /**  */
 export const CURRENT = {
-   /** The season for today's date, so the default never goes stale. */
-   SEASON: Number(getCurrentSeason()),
-   YEAR: YEAR_RANGE.END,
+   /** The season for today's date, read each time, so it never goes stale. */
+   get SEASON(): number {
+      return Number(getCurrentSeason());
+   },
+   /** The year that season ends in, read each time. */
+   get YEAR(): number {
+      return currentEndYear();
+   },
 };
 /**  */
 export const PLAYER_ID_RANGE = { MIN: 8444000, MAX: 8489999 } as const;
 /**  */
-export const TEAM_ID_RANGE = { MIN: 1, MAX: 59 } as const;
+export const TEAM_ID_RANGE = { MIN: 1, MAX: 68 } as const;
 // export const TEAM_ID_RANGE = {
 //    MIN: Object.values(TeamsEnum).reduce(
 //       (min, team) => Math.min(min, team),
