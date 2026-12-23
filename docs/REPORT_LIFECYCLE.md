@@ -175,8 +175,7 @@ publication to the next day:
   CHI | 91 F.NAZAR | Unsuccessful Penalty Shot | 91 | 36`.
 - A goalie's decision, printed after the name (`SOROKIN, ILYA (W)`), is
   returned as `decision`, so `name` is the same before and after the final.
-
-Still as printed: `unassisted` is returned as an assist (#113).
+- `unassisted`, printed in the first assist column, gives empty `assists`.
 
 ## Second night: 11 games (2026-10-29/30)
 

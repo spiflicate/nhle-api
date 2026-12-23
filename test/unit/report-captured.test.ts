@@ -502,6 +502,13 @@ describe('Game Summary finals settling', () => {
       expect(decisions('GS030157-final-2ot.HTM')).toEqual(['L', 'W']);
    });
 
+   it('gives no assists for an unassisted goal, and one added later', () => {
+      const assists = (stage: string) =>
+         summary(`GS020205-${stage}.HTM`).goals[3]?.assists;
+      expect(assists('first-final-ot')).toEqual([]);
+      expect(assists('settled-final-ot')).toEqual(['6 K.KORCZAK(6)']);
+   });
+
    it('turns a backup goalie from 00:00 to blank after the first final', () => {
       const toi = (file: string) =>
          summary(file).goalies.home.find((g) => g.sweaterNumber === 31)

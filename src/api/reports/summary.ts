@@ -31,6 +31,7 @@ export interface SummaryGoal {
    team: string;
    /** Printed sweater/name/stat text; not an NHL player ID. */
    scorer: string;
+   /** As printed, e.g. `6 K.KORCZAK(6)`; empty for an unassisted goal. */
    assists: string[];
    /**
     * `scored` or `missed` for a penalty shot, which the sheet lists among
@@ -445,7 +446,10 @@ export function parseGameSummary(
             strength: row[3] ?? '',
             team: row[4] ?? '',
             scorer: row[5] ?? '',
-            assists: row.slice(6, 8).filter(Boolean),
+            // `unassisted` fills the first assist cell when there are none
+            assists: row
+               .slice(6, 8)
+               .filter((cell) => cell !== '' && cell !== 'unassisted'),
             penaltyShot,
             onIce: {
                away: sweaters(row[8] ?? ''),
