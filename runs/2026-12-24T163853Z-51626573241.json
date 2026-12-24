@@ -1,0 +1,913 @@
+{
+ "version": 1,
+ "at": "2026-12-24T16:38:53.839Z",
+ "runId": "51626573241",
+ "commit": "4e42a1627ba4a9ac68109f5d8eae4bdc0f2aacf2",
+ "checks": {
+  "gc.game.boxscore": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a3964e2b80934dc3"
+  },
+  "gc.game.landing": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "fae2aa4de31991d3"
+  },
+  "gc.game.playByPlay": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ac25c3c466e6e2a6"
+  },
+  "gc.game.reports": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "96e393cc1064bd19"
+  },
+  "gc.game.wsc.gameStory": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "08c6aed0549cdad8"
+  },
+  "gc.game.wsc.playByPlay": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "e7c6eee893a24179"
+  },
+  "gc.game.pptReplay.goal": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f7c7b786fa4c4c7d"
+  },
+  "gc.game.pptReplay.event": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f7c7b786fa4c4c7d"
+  },
+  "gc.game.pptReplay.frames": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a831a54455fcf9fb"
+  },
+  "gc.game.officialReport.toiShift": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "936c3d1c50bb88ee"
+  },
+  "gc.game.schedule": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "d30c9bb1d4319a8d"
+  },
+  "gc.game.scheduleCalendar": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0d5dc2c38468a48d"
+  },
+  "gc.game.networkTVSchedule": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a93bf0b6507f84b0"
+  },
+  "gc.game.playoffBracket": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ed3f743cdfc5ae34"
+  },
+  "gc.game.playoffSeries": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "bd24ae68f390677a"
+  },
+  "gc.game.playoffSeriesSchedule": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ef4280792c80af69"
+  },
+  "gc.game.whereToWatch": {
+   "status": "ok",
+   "detail": "NotFoundError",
+   "volatile": false
+  },
+  "gc.score": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ce74673ef34a448e"
+  },
+  "gc.scoreboard": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "ec7733f828abd177"
+  },
+  "gc.player.landing": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "6953fdd7c0ed3d32"
+  },
+  "gc.player.landing (goalie)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a2611112fd37e877"
+  },
+  "gc.player.gameLog": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "8b5c9cf5cb33cf5c"
+  },
+  "gc.player.gameLog (goalie)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "9f5b8e99a329e84d"
+  },
+  "gc.player.spotlight": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "3e38885382bf1f20"
+  },
+  "gc.player.search": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "166b66a26668b6a4"
+  },
+  "gc.player.statsLeaders.skaters": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a0d28c0286da17f0"
+  },
+  "gc.player.statsLeaders.goalies": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "fce1208957d38234"
+  },
+  "gc.player.statsLeaders.skaters (categories, all players)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "7bea31aff3820f55"
+  },
+  "gc.player.statsLeaders.goalies (categories, limit)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "695643a3e9c18541"
+  },
+  "gc.player.v2.header": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "5c9b96fabcf9a93b"
+  },
+  "gc.player.v2.header (goalie)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "476e48e842fe7983"
+  },
+  "gc.player.v2.header (retired)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0ee25adc718cb0ab"
+  },
+  "gc.player.v2.home": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "a228462a90c6c4df"
+  },
+  "gc.player.v2.home (goalie)": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "398c4b63603dcfe0"
+  },
+  "gc.player.v2.home (retired)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "c913883fda4b309c"
+  },
+  "gc.player.v2.bio": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "78c90ad592623ca6"
+  },
+  "gc.player.v2.bio (goalie)": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "645a70da4e415661"
+  },
+  "gc.player.v2.bio (retired)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0e7b56747d3fb43a"
+  },
+  "gc.player.v2.stats": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "79911029560e908c"
+  },
+  "gc.player.v2.stats (goalie)": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "9f980f2b8067d355"
+  },
+  "gc.player.v2.stats (retired)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f72210748aa58bc4"
+  },
+  "gc.player.v2.gameLog": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "6fee60fd24d98446"
+  },
+  "gc.player.v2.gameLog (goalie)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "15a6f5aa3a8d7ed4"
+  },
+  "gc.player.v2.gameLog (retired)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "2220e2a1d4e78866"
+  },
+  "gc.team.rosterSeasons": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "214cedad677fee8e"
+  },
+  "gc.team.roster": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "da30a9d5e5a98892"
+  },
+  "gc.team.prospects": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4a562bf6428f440a"
+  },
+  "gc.team.stats": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "31d826fbc688cf77"
+  },
+  "gc.team.statsSeason": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "12bb2a8957ab0776"
+  },
+  "gc.team.standings": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "276192773472e2f1"
+  },
+  "gc.team.standingsSeason": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "39add2cb96ac30b8"
+  },
+  "gc.team.schedule.season": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "2a719b5baff15d6f"
+  },
+  "gc.team.schedule.month": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "99c8c9ae1e1b2166"
+  },
+  "gc.team.schedule.month (MTL)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "889e05fe9bd74ce6"
+  },
+  "gc.team.schedule.week": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "d261805bb7a221e8"
+  },
+  "gc.draft.picks": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "cbcf457de853d5ec"
+  },
+  "gc.draft.picks (all rounds)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "cbcf457de853d5ec"
+  },
+  "gc.draft.rankings (skatersNA)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4b86277adb7e385f"
+  },
+  "gc.draft.rankings (goaliesIntl)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "8811ce7493bf16f4"
+  },
+  "gc.draft.tracker": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "b4d8a5e351e8b395"
+  },
+  "gc.misc.seasons": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "214cedad677fee8e"
+  },
+  "gc.misc.meta.lookup": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ae7b05a5621693bf"
+  },
+  "gc.misc.meta.game": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "96fec7b66913c035"
+  },
+  "gc.misc.meta.playoffSeries": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "2abba14bb5473972"
+  },
+  "gc.misc.postalLookup": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "9bce90ab7ee8f450"
+  },
+  "gc.misc.postalLookup (US)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "62c593405119df80"
+  },
+  "gc.misc.location": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "70a8a57c69db76db"
+  },
+  "gc.misc.partnerGame": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "2907970d8f463052"
+  },
+  "gc.game.landing (unknown game)": {
+   "status": "ok",
+   "detail": "NotFoundError",
+   "volatile": false
+  },
+  "gc.game.pptReplay.frames (no replay)": {
+   "status": "ok",
+   "detail": "ClientError",
+   "volatile": false
+  },
+  "gc.game.officialReport.toiShift (team not in game)": {
+   "status": "ok",
+   "detail": "NotFoundError",
+   "volatile": false
+  },
+  "adv.byTheNumbers": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "12160e2c451eab7f"
+  },
+  "adv.skaters.detail": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "8dbabcb5757bce6d"
+  },
+  "adv.skaters.comparison": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "83b88d78d96e2e0a"
+  },
+  "adv.skaters.leaders": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "6a95fef3e4d0b856"
+  },
+  "adv.skaters.shotLocation": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "68a27776707ae4a1"
+  },
+  "adv.skaters.shotSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "e19a48e3a04fb087"
+  },
+  "adv.skaters.skatingDistance": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "160d67e2cc9e695d"
+  },
+  "adv.skaters.skatingSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "141e6bdd7d411361"
+  },
+  "adv.skaters.zoneTime": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "384f4153387bbfd2"
+  },
+  "adv.skaters.top10.distance": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f569fe26e91683be"
+  },
+  "adv.skaters.top10.shotLocation": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "5a8566891024f2a5"
+  },
+  "adv.skaters.top10.shotSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "3349db6cbd02eded"
+  },
+  "adv.skaters.top10.speed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "d2af0e27346c57dc"
+  },
+  "adv.skaters.top10.zoneTime": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "39a0335f55fb2640"
+  },
+  "adv.goalies.player": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "c5c7599a5dbd9175"
+  },
+  "adv.goalies.compare": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "d4c9ff7e74212a4a"
+  },
+  "adv.goalies.leaders": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0ce936d5b484f6e6"
+  },
+  "adv.goalies.savePercentage": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "9b5cd76f446fbfe7"
+  },
+  "adv.goalies.savePercentage5v5": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "2b811de3d3e09ade"
+  },
+  "adv.goalies.saveLocation": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "d1fef941826bc379"
+  },
+  "adv.goalies.top10.savePercentage": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "7e655c1234759f47"
+  },
+  "adv.goalies.top10.savePercentage5v5": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "fd3944c534e583af"
+  },
+  "adv.goalies.top10.saveLocation": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a24c809910897ef6"
+  },
+  "adv.teams.stats": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "66e0f815abb7a7e1"
+  },
+  "adv.teams.compare": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "eab82f37f5b5aa8d"
+  },
+  "adv.teams.leaders": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "9826e5892dbd5039"
+  },
+  "adv.teams.shotLocation": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "6feccefc8e6f5ccf"
+  },
+  "adv.teams.shotSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "2b3f4bfd04710580"
+  },
+  "adv.teams.skatingDistance": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "acfecff8b1c4b480"
+  },
+  "adv.teams.skatingSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "aca9008402f49643"
+  },
+  "adv.teams.zoneTime": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "21152b4654494099"
+  },
+  "adv.teams.top10.shotLocation": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "fc47cc23faeaffa5"
+  },
+  "adv.teams.top10.shotSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ac0e04ef8432c188"
+  },
+  "adv.teams.top10.skatingDistance": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "fe4a98aa0fba7617"
+  },
+  "adv.teams.top10.skatingSpeed": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a7483d0aaaeef49d"
+  },
+  "adv.teams.top10.zoneTime": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "9ee6c1a10780e776"
+  },
+  "stats.skaters.getPlayerInfo": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "8d268f802c05180b"
+  },
+  "stats.skaters.getLeaders": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "c13665a82e9a4eb1"
+  },
+  "stats.skaters.getMilestones": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "1d4dc4b609da6c31"
+  },
+  "stats.skaters.getStats": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "b292bcc33328089d"
+  },
+  "stats.skaters.getStatsWithParams": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "65d3d37a9ff71b40"
+  },
+  "stats.skaters.getStatsWithBuilder": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "a1c1999a1d5bf068"
+  },
+  "stats.skaters.getStatsWithFilters": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "e876f6087aca8624"
+  },
+  "stats.goalies.getLeaders": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "b3946a73cb2df30a"
+  },
+  "stats.goalies.getMilestones": {
+   "status": "ok",
+   "volatile": true,
+   "shape": "aa98e4d97d40f28e"
+  },
+  "stats.goalies.getStats": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "34b51a9d7b05c289"
+  },
+  "stats.goalies.getStatsWithParams": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "ffeb3a65397d8a3b"
+  },
+  "stats.goalies.getStatsWithBuilder": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "625a2227af6bb1c3"
+  },
+  "stats.goalies.getStatsWithFilters": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "151bf72b71fc9651"
+  },
+  "stats.teams.getAll": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "3bf7b09d75f3bca6"
+  },
+  "stats.teams.getById": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "843eb08434eefabb"
+  },
+  "stats.teams.getStats": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "7bb11005ecdf03e4"
+  },
+  "stats.teams.getStatsWithParams": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "d0ac0256b48d3c34"
+  },
+  "stats.teams.getStatsWithBuilder": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "eef07c83119ec4ee"
+  },
+  "stats.teams.getStatsWithFilters": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "459f7d1a0ac02069"
+  },
+  "stats.skaters.getStats (season range, aggregate, sort)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "18001f517159622b"
+  },
+  "stats.skaters.getStats (per game)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f2b328697912f42e"
+  },
+  "stats.skaters.getStatsWithFilters (franchise, page 2)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "b292bcc33328089d"
+  },
+  "stats.goalies.getStats (JSON sort)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "34b51a9d7b05c289"
+  },
+  "stats.goalies.getStats (fact filter, strict bounds)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "34b51a9d7b05c289"
+  },
+  "stats.skaters.getStats (gameDate range)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "6073ca2703076363"
+  },
+  "stats.skaters.getStatsWithFilters (quoted values)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "36de3824561917c5"
+  },
+  "stats.goalies.getStats (fact filter, fractional bound)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "34b51a9d7b05c289"
+  },
+  "stats.skaters.getStats (per game, aggregate)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "124c1af408152418"
+  },
+  "stats.goalies.getStats (fact bounds select the right rows)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4ffcd09d2ed7a3a5"
+  },
+  "stats.teams.getStats (aggregate)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "1c576e7a15c73c3f"
+  },
+  "stats.skaters.getStats (limit -1)": {
+   "status": "ok",
+   "detail": "ClientError",
+   "volatile": false
+  },
+  "stats report factCayenneExp > (rejected)": {
+   "status": "ok",
+   "detail": "ClientError",
+   "volatile": false
+  },
+  "stats.skaters.getStatsWithFilters (teamId filter)": {
+   "status": "ok",
+   "detail": "ClientError",
+   "volatile": false
+  },
+  "stats.season.getSeasons": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "49166749d58c2954"
+  },
+  "stats.season.getActiveSeason": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "75f44bff8fb120ad"
+  },
+  "stats.season.getGames": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "28797b8e1872080a"
+  },
+  "stats.season.getShiftChart": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "b4726677838bc172"
+  },
+  "stats.season.getDraft": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "bcb3d0d41c919d70"
+  },
+  "stats.misc.getConfig": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "c58bd6309a5ed6c8"
+  },
+  "stats.misc.getCountries": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "795b8cc088191b03"
+  },
+  "stats.misc.getGlossary": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "72ce854a3ac14876"
+  },
+  "stats.misc.getFranchises": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "053dd00f6d32b151"
+  },
+  "video.metadata": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "75c76ae797ffd0a9"
+  },
+  "video.metadata (unknown video)": {
+   "status": "ok",
+   "detail": "NotFoundError",
+   "volatile": false
+  },
+  "reports.url": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "c8bb0ee0616e1840"
+  },
+  "reports.gameTimes": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4fdabcbb0b2da03b"
+  },
+  "reports.gameSummary (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.gameSummary": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "e62b3a630408f158"
+  },
+  "reports.shifts": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "db45dc0b1e7a66f2"
+  },
+  "reports.shifts (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "9c830cac9490bc06"
+  },
+  "reports.playByPlay": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "94e2bc984fc30ca2"
+  },
+  "reports.playByPlay (2010-11)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "94e2bc984fc30ca2"
+  },
+  "reports.playByPlay (2007-08)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "94e2bc984fc30ca2"
+  },
+  "reports.playByPlay (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.eventSummary": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "7828e15e80a489cf"
+  },
+  "reports.eventSummary (2008-09)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "7828e15e80a489cf"
+  },
+  "reports.eventSummary (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.faceoffSummary": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "1e69743e86cd00b1"
+  },
+  "reports.faceoffSummary (2010-11)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "1e69743e86cd00b1"
+  },
+  "reports.faceoffSummary (2007-08)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "1e69743e86cd00b1"
+  },
+  "reports.faceoffSummary (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.faceoffComparison": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4a3c5fc749520308"
+  },
+  "reports.faceoffComparison (2007-08)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4a3c5fc749520308"
+  },
+  "reports.faceoffComparison (2010-11)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "4a3c5fc749520308"
+  },
+  "reports.faceoffComparison (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.playingRoster": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f97f34f2beeca520"
+  },
+  "reports.playingRoster (2007-08)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f97f34f2beeca520"
+  },
+  "reports.playingRoster (2010-11)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "f97f34f2beeca520"
+  },
+  "reports.playingRoster (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.shotSummary": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "38ef989b2fa85bf0"
+  },
+  "reports.shotSummary (2010-11)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "38ef989b2fa85bf0"
+  },
+  "reports.shotSummary (2007-08)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "38ef989b2fa85bf0"
+  },
+  "reports.shotSummary (raw)": {
+   "status": "ok",
+   "volatile": false,
+   "shape": "0fe39a960e22140f"
+  },
+  "reports.gameTimes (unknown game)": {
+   "status": "ok",
+   "detail": "NotFoundError",
+   "volatile": false
+  }
+ }
+}
