@@ -111,6 +111,11 @@ export async function getGames(
 /**
  * Get every shift (and goal event) of a game
  *
+ * Prefer `gc.game.officialReport.toiShift`, which has the same shifts, one
+ * team per request, from 2009-10 on. This feed is empty before 2010-11 and
+ * for many finished 2026-27 games (checked December 2026), without an error,
+ * and sometimes has extra shifts.
+ *
  * @param gameId - The game ID
  * @param lang - Language code (default: configured language)
  * @returns Promise resolving to shift chart data
