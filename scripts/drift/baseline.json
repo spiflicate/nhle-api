@@ -9682,7 +9682,7 @@
       "$.events": "array",
       "$.events[]": "object",
       "$.events[].description": "string",
-      "$.events[].elapsed": "string",
+      "$.events[].elapsed": "null|string",
       "$.events[].eventNumber": "number",
       "$.events[].onIce": "object",
       "$.events[].onIce.away": "array",
@@ -9696,7 +9696,7 @@
       "$.events[].onIce.home[].position": "string",
       "$.events[].onIce.home[].sweaterNumber": "number",
       "$.events[].period": "number",
-      "$.events[].remaining": "string",
+      "$.events[].remaining": "null|string",
       "$.events[].strength": "null|string",
       "$.events[].type": "string",
       "$.gameId": "number",
@@ -9704,7 +9704,8 @@
       "$.homeTeam.abbrev": "string",
       "$.homeTeam.id": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.playByPlay (2010-11)": {
       "$": "object",
@@ -9714,7 +9715,7 @@
       "$.events": "array",
       "$.events[]": "object",
       "$.events[].description": "string",
-      "$.events[].elapsed": "string",
+      "$.events[].elapsed": "null|string",
       "$.events[].eventNumber": "number",
       "$.events[].onIce": "object",
       "$.events[].onIce.away": "array",
@@ -9728,7 +9729,7 @@
       "$.events[].onIce.home[].position": "string",
       "$.events[].onIce.home[].sweaterNumber": "number",
       "$.events[].period": "number",
-      "$.events[].remaining": "string",
+      "$.events[].remaining": "null|string",
       "$.events[].strength": "null|string",
       "$.events[].type": "string",
       "$.gameId": "number",
@@ -9736,7 +9737,8 @@
       "$.homeTeam.abbrev": "string",
       "$.homeTeam.id": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.playByPlay (raw)": {
       "$": "string"
@@ -9749,7 +9751,7 @@
       "$.events": "array",
       "$.events[]": "object",
       "$.events[].description": "string",
-      "$.events[].elapsed": "string",
+      "$.events[].elapsed": "null|string",
       "$.events[].eventNumber": "number",
       "$.events[].onIce": "object",
       "$.events[].onIce.away": "array",
@@ -9763,7 +9765,7 @@
       "$.events[].onIce.home[].position": "string",
       "$.events[].onIce.home[].sweaterNumber": "number",
       "$.events[].period": "number",
-      "$.events[].remaining": "string",
+      "$.events[].remaining": "null|string",
       "$.events[].strength": "null|string",
       "$.events[].type": "string",
       "$.gameId": "number",
@@ -9771,7 +9773,8 @@
       "$.homeTeam.abbrev": "string",
       "$.homeTeam.id": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.eventSummary": {
       "$": "object",

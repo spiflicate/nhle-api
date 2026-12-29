@@ -178,7 +178,7 @@ function buildEvents(game: Game): {
                : event.type === 'SHOT' || event.type === 'GOAL'
                  ? 'SOG'
                  : null;
-         if (!kind) continue;
+         if (!kind || event.elapsed === null) continue;
          const side = plTeam(
             event.description,
             pl.awayTeam.abbrev,
