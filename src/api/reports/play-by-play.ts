@@ -26,10 +26,14 @@ import {
    isPosition,
    playerIdFor,
    positive,
-   runParser,
    sweaterNumber,
 } from './parser.ts';
 import type { ShiftRoster } from './shifts.ts';
+import {
+   inconsistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 /**
  * Event codes seen in reports from 2010-11 to 2026-27. Others may appear;
@@ -83,10 +87,10 @@ export interface ReportEvent {
    period: number;
    /** Missing on events that carry no strength, such as period start and end. */
    strength: ReportStrength | null;
-   /** Time elapsed in the period, `MM:SS`. */
-   elapsed: string;
-   /** Time remaining in the period, `MM:SS`. */
-   remaining: string;
+   /** Time elapsed in the period, `MM:SS`; `null` when the report prints an unreadable clock. */
+   elapsed: string | null;
+   /** Time remaining in the period, `MM:SS`; `null` when the report prints an unreadable clock. */
+   remaining: string | null;
    type: ReportEventType;
    /** As printed, e.g. `EDM won Neu. Zone - EDM #97 MCDAVID vs MIN #14 ERIKSSON EK`. Empty when the report has none. */
    description: string;
@@ -101,7 +105,7 @@ export interface ReportTeam {
    abbrev: string;
 }
 
-export interface PlayByPlayReport {
+export interface PlayByPlayReport extends ReportWarnings {
    gameId: number;
    source: 'html';
    awayTeam: ReportTeam;
@@ -119,11 +123,13 @@ function isStrength(value: string): value is ReportStrength {
 const AWAY_ON_ICE = 6;
 const HOME_ON_ICE = 7;
 
-/** `M:SS` or `MM:SS` to `MM:SS` */
-function clock(value: string, event: number): string {
+/** `M:SS` or `MM:SS` to `MM:SS`; an unreadable clock is `null` with a warning. */
+function clock(value: string, event: number): string | null {
    const match = /^(\d{1,2}):([0-5]\d)$/.exec(value);
-   if (!match || Number(match[1]) > 20)
-      throw new ParseError(`Invalid clock ${value} on event ${event}`);
+   if (!match || Number(match[1]) > 20) {
+      inconsistent(`Invalid clock ${value} on event ${event}`);
+      return null;
+   }
    return `${match[1]?.padStart(2, '0')}:${match[2]}`;
 }
 
@@ -244,27 +250,37 @@ export function parsePlayByPlay(
    html: string,
    roster: ShiftRoster,
 ): APIResult<PlayByPlayReport> {
-   return runParser('Play-by-Play', (): PlayByPlayReport => {
-      checkRoster(roster, gameId);
-      const root = readReport(html, 'Play-by-Play');
-      checkGameNumber(root, gameId, 'Play-by-Play');
-      const [away, home] = teamHeadings(root);
-      const events = descendants(root, 'tr')
-         .filter((row) =>
-            /\b(evenColor|oddColor)\b/.test(attribute(row, 'class') ?? ''),
-         )
-         .map((row) =>
-            readEvent(row, roster.awayTeam.id, roster.homeTeam.id, roster),
-         );
-      if (!events.length)
-         throw new ParseError('Play-by-Play report contains no events');
-      return {
-         gameId,
-         source: 'html',
-         awayTeam: { id: roster.awayTeam.id, abbrev: away },
-         homeTeam: { id: roster.homeTeam.id, abbrev: home },
-         total: events.length,
-         events,
-      };
-   });
+   return runCheckedParser(
+      'Play-by-Play',
+      (): Omit<PlayByPlayReport, 'warnings'> => {
+         checkRoster(roster, gameId);
+         const root = readReport(html, 'Play-by-Play');
+         checkGameNumber(root, gameId, 'Play-by-Play');
+         const [away, home] = teamHeadings(root);
+         const events = descendants(root, 'tr')
+            .filter((row) =>
+               /\b(evenColor|oddColor)\b/.test(
+                  attribute(row, 'class') ?? '',
+               ),
+            )
+            .map((row) =>
+               readEvent(
+                  row,
+                  roster.awayTeam.id,
+                  roster.homeTeam.id,
+                  roster,
+               ),
+            );
+         if (!events.length)
+            throw new ParseError('Play-by-Play report contains no events');
+         return {
+            gameId,
+            source: 'html',
+            awayTeam: { id: roster.awayTeam.id, abbrev: away },
+            homeTeam: { id: roster.homeTeam.id, abbrev: home },
+            total: events.length,
+            events,
+         };
+      },
+   );
 }

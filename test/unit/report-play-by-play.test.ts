@@ -42,6 +42,16 @@ const LEGACY_ROSTER: ShiftRoster = JSON.parse(
    fixture('roster-2010020120.json'),
 );
 
+/**
+ * PL report of 2013020083, BUF @ NYI, saved 2026-12-29, trimmed to events
+ * 1-4, 349-352, 389 and 390. Event 351 prints `-16:0-1` for its elapsed
+ * clock (#112). Kept rows are unchanged.
+ */
+const CORRUPTED = fixture('PL020083-2013-trimmed.HTM');
+const CORRUPTED_ROSTER: ShiftRoster = JSON.parse(
+   fixture('roster-2013020083.json'),
+);
+
 function parsed(
    html = MODERN,
    roster = MODERN_ROSTER,
@@ -185,6 +195,46 @@ describe('HTML play-by-play parsing', () => {
       expect(goal).toMatchObject({ period: 2, type: 'GOAL' });
       expect(goal.onIce.away).toHaveLength(5);
       expect(goal.onIce.home).toHaveLength(6);
+   });
+
+   it('has no warnings for a consistent report', () => {
+      expect(parsed().warnings).toEqual([]);
+      expect(parsed(LEGACY, LEGACY_ROSTER).warnings).toEqual([]);
+   });
+
+   it('returns an unreadable clock as null, with a warning', () => {
+      const report = parsed(CORRUPTED, CORRUPTED_ROSTER);
+      expect(report.total).toBe(10);
+      expect(report.warnings).toEqual([
+         'Invalid clock -16:0-1 on event 351',
+      ]);
+      expect(event(report, 351)).toEqual({
+         eventNumber: 351,
+         period: 4,
+         strength: null,
+         elapsed: null,
+         remaining: '20:00',
+         type: 'PEND',
+         description: 'Period End- Local time: 9:47 EDT',
+         onIce: { away: [], home: [] },
+      });
+   });
+
+   it('returns an unreadable remaining clock as null too', () => {
+      const html = MODERN.replace('4:19<br>15:41', '4:19<br>99:00');
+      expect(html).not.toBe(MODERN);
+      const report = parsed(html);
+      expect(event(report, 29)).toMatchObject({
+         elapsed: '04:19',
+         remaining: null,
+      });
+      expect(report.warnings).toEqual(['Invalid clock 99:00 on event 29']);
+   });
+
+   it('fails on a time cell without two clocks', () => {
+      const html = MODERN.replace('4:19<br>15:41', '4:19');
+      expect(html).not.toBe(MODERN);
+      expect(parseError(html)).toContain('Invalid time 4:19 on event 29');
    });
 
    it('fails on an unmapped sweater number instead of guessing', () => {

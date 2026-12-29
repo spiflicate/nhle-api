@@ -458,7 +458,8 @@ export async function shifts(
  * Supported from 2007-08 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
  * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
- * number gives a ParseError, never partial data.
+ * number gives a ParseError, never partial data. An unreadable clock is
+ * returned as `null` and listed in `warnings`.
  *
  * @example
  * const result = await reports.playByPlay(2026020494);
