@@ -3,8 +3,13 @@
  * Official HTML game reports ("RTSS reports") on www.nhl.com
  * Base URL: https://www.nhl.com/scores/htmlreports
  * ======================================================================
- * The reports carry data the JSON APIs don't, such as the time a game
- * actually started. A report that hasn't been published yet returns 404.
+ * Prefer the JSON APIs (`gc`, `stats`) for most things. Each function's
+ * "Why use it" says what its report adds:
+ * - Only here: data the JSON APIs don't have. "Partly only here" when that is
+ *   true of some of the report; the note says which part.
+ * - More accurate: the JSON has it too, but the report is more reliable.
+ * - Completeness: the JSON APIs have the same data.
+ * A report that hasn't been published yet returns 404.
  */
 
 import { createNHLClient } from '#/client/index.ts';
@@ -231,7 +236,15 @@ export function url(gameId: GameId, code: ReportCode): string {
 
 /**
  * Get when a game actually started and ended, from its Game Summary
- * report. The JSON APIs only have the scheduled start time.
+ * report.
+ *
+ * **Why use it: completeness** for the start from 2009-10 on; before that,
+ * **only here**. In `gc.game.wsc.playByPlay`, the `utc` of the first
+ * `period-start` event was within a minute of this start in all 55 games
+ * compared. Its last period or game end is a less exact end: usually within
+ * 3 minutes, but up to 7, and 52 in one game. Avoid `puckDropTimeUTC` and
+ * `endTimeUTC` in `gc.game.officialReport.toiShift`: they are missing before
+ * 2019-20 and hours off for venues outside the Eastern time zone.
  *
  * Times are printed in the venue's local zone and converted to UTC. A
  * zone abbreviation other than the North American zones (including
@@ -278,6 +291,16 @@ export async function gameTimes(
  * Read the full Game Summary (GS): teams/score, times, attendance/venue,
  * goals, penalties, period/strength totals, goalies, officials and stars.
  * Names and sweater numbers are as printed, without synthetic player IDs.
+ *
+ * **Why use it: partly only here.** Before 2023-24 the JSON APIs don't list
+ * the players on the ice for a goal; since then `gc.game.pptReplay.frames`
+ * tracks them. Goalies' ice time by strength is more accurate here before
+ * April 2019: `gc.game.officialReport.toiShift` doubles it. For the rest
+ * prefer the JSON: goals and stars in `gc.game.landing` and penalties in
+ * `gc.game.playByPlay`, both with player IDs; officials and the score and
+ * shots by period in `gc.game.reports`; attendance in the `reportHeader` of
+ * `officialReport.toiShift`. For the times, see {@link gameTimes}.
+ *
  * Figures the sheet prints that contradict each other (goals listed vs the
  * score, period rows vs the TOT row, goalie lines vs the other team's goals
  * and shots or the strength times) are returned as printed and listed in
@@ -383,6 +406,14 @@ async function summaryReport(
 
 /**
  * Read shifts from the home/away time-on-ice reports. No JSON shift fallback.
+ *
+ * **Why use it: completeness** from 2009-10 on. Prefer
+ * `gc.game.officialReport.toiShift`, the same report as JSON, with player
+ * IDs: its shifts were identical in all 54 games compared. Before 2009-10
+ * the shifts are **only here**. Either is better than
+ * `stats.season.getShiftChart`, which is empty before 2010-11 and for many
+ * 2026-27 games (checked December 2026) and sometimes has extra shifts.
+ *
  * Parsed mode also fetches PBP to join team/sweater numbers to NHL player IDs,
  * unless `playByPlay` is supplied. Raw mode fetches only TH and TV, returning
  * `{ home, away }` HTML. Missing reports return the client's error; unreadable
@@ -449,7 +480,15 @@ export async function shifts(
 
 /**
  * Read the HTML play-by-play report (PL): every event with the players on
- * the ice for both teams, which the JSON play-by-play doesn't carry.
+ * the ice for both teams.
+ *
+ * **Why use it: only here** for the players on the ice at each event. From
+ * 2009-10 on they can be worked out from the shifts in
+ * `gc.game.officialReport.toiShift`, but not reliably at line changes. The
+ * printed strength (`EV`, `PP`, `SH`) also covers 2007-08 and 2008-09, where
+ * the JSON has no `situationCode`, and the few games where that code is
+ * wrong throughout (2019020484). For anything else prefer
+ * `gc.game.playByPlay`, which has coordinates, shot types and player IDs.
  *
  * Parsed mode also fetches the JSON play-by-play to join team and sweater
  * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
@@ -527,6 +566,14 @@ export async function playByPlay(
  * teams (goals, assists, +/-, penalties, time on ice, shots, attempts
  * blocked, missed shots, hits, giveaways, takeaways, blocked shots and
  * faceoffs), with team totals and shot and faceoff summaries by strength.
+ *
+ * **Why use it: completeness.** The JSON APIs have nearly all of this: the
+ * main figures in `gc.game.boxscore`, the rest in the per-game rows
+ * (`isGame: true`) of the `timeonice`, `realtime`, `penalties` and
+ * `faceoffwins` reports of `stats.skaters.getStats`. The report has it all in
+ * one place. The Stats API has no blocked attempts (`attemptsBlocked`) for
+ * 2008-09 and 2017-18 to 2021-22: count them from the `blocked-shot` events
+ * in `gc.game.playByPlay`, except for 2008-09, where they are **only here**.
  *
  * Parsed mode also fetches the JSON play-by-play to join team and sweater
  * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
@@ -608,6 +655,15 @@ export async function eventSummary(
  * and by player, split by period, strength and zone. Counts are returned as
  * won, lost and total; percentages can be derived.
  *
+ * **Why use it: completeness** from 2010-11 on. The per-game rows
+ * (`isGame: true`) of the `faceoffwins` report of `stats.skaters.getStats`
+ * have each player's faceoffs by strength and by zone, and the split by
+ * period, or by strength and zone together, can be counted from the faceoffs
+ * in `gc.game.playByPlay`. Those events lack some faceoffs in 2009-10, so the
+ * splits counted from them are **more accurate** here for that season. Before
+ * 2009-10 the JSON has only the split by strength; the zones and periods are
+ * **only here**.
+ *
  * Parsed mode also fetches the JSON play-by-play to join sweater numbers to
  * NHL player IDs, unless `playByPlay` is supplied. `raw: true` returns the
  * report HTML without that request.
@@ -685,6 +741,11 @@ export async function faceoffSummary(
  * Read the HTML faceoff comparison report (FC): how each player who took
  * faceoffs did against each opposing player, by zone, as counts of won,
  * lost and total faceoffs.
+ *
+ * **Why use it: completeness** from 2010-11 on, where the same pairings can
+ * be counted from the faceoffs in `gc.game.playByPlay`. Before that it is
+ * **only here**: the JSON has no faceoffs before 2009-10 and lacks some in
+ * that season.
  *
  * Parsed mode also fetches the JSON play-by-play to join team and sweater
  * numbers to NHL player IDs, unless `playByPlay` is supplied. `raw: true`
@@ -764,10 +825,15 @@ export async function faceoffComparison(
  * with the starting lineup and captain/alternate markers, the scratches,
  * head coaches and officials.
  *
- * The JSON feeds have the dressed players (play-by-play `rosterSpots`) and
- * the scratches, coaches and officials (right-rail `gameInfo`); the report
- * adds the starting lineup, the captain markers and the scratches' sweater
- * numbers and positions.
+ * **Why use it: partly only here.** The JSON APIs don't have a game's
+ * captains and alternates or the scratches' sweater numbers and positions,
+ * and don't list the starting lineup (from 2009-10 on, it is the players
+ * whose first shift in `gc.game.officialReport.toiShift` starts at 0). They
+ * do have the dressed players (`rosterSpots` in `gc.game.playByPlay`) and the
+ * scratches, coaches and officials (`gameInfo` in `gc.game.reports`), with
+ * IDs for players and scratches. The report is more accurate for positions
+ * and scratches in 2007-08 and 2008-09, and for officials, where the JSON
+ * sometimes misses one in the playoffs.
  *
  * Parsed mode also fetches the JSON play-by-play to join team and sweater
  * numbers to NHL player IDs for the dressed players, unless `playByPlay` is
@@ -845,6 +911,18 @@ export async function playingRoster(
  * Read the HTML shot summary report (SS): goals and shots on goal for each
  * team and player, per period and by strength (EV, PP, SH, and the nine
  * skater situations such as 5v4 for the teams).
+ *
+ * **Why use it: completeness** from 2009-10 on. The per-game rows
+ * (`isGame: true`) of the `powerplay` and `penaltykill` reports of
+ * `stats.skaters.getStats` have each player's shots by strength (`ppShots`,
+ * `shShots`), and the split by period can be counted from the shots in
+ * `gc.game.playByPlay`. Before 2009-10 those events have no
+ * `situationCode`, so the split by period and strength is **only here**.
+ *
+ * **One figure isn't as printed.** A player's `total` is summed from the
+ * period rows. The strength cells of the printed `TOT` row are ignored,
+ * without a warning, because they are often wrong in reports from 2020-21 to
+ * early January 2025. Use `raw: true` for the printed row.
  *
  * Parsed mode also fetches the JSON play-by-play to join sweater numbers to
  * NHL player IDs, unless `playByPlay` is supplied. `raw: true` returns the
