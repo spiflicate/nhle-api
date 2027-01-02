@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Migration
 
+- Use Node 20.19 or later, or 22.12 or later on Node 22
 - `reports.gameSummary`: read a goalie's decision from `decision`, not from the end of `name`. Code that builds `SummaryGoalie` objects must also set `decision` (#111)
 - `NHL.TeamsEnum.UTA` is now 68, the Utah Mammoth. For the 2024-25 Utah Hockey Club (59), use `NHL.InactiveTeamsEnum.UTA`
 - `getTeamLogoUrl`: ask for `secondary` only for CGY and WSH, or catch the `RangeError` and use the primary logo
@@ -17,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Breaking:
 
+- The minimum Node version is 20.19, or 22.12 on Node 22 (was 18). `require('nhle-api')` already failed with `ERR_REQUIRE_ESM` on older versions, because ArkType is ESM only
 - `reports.gameSummary`: a goalie's `name` no longer ends with the decision once the game is final (`SOROKIN, ILYA (W)` is now `SOROKIN, ILYA`), so it is the same during and after the game. The decision is in the new `decision` field: `'W'`, `'L'`, `'OT'` (a regular-season overtime or shootout loss; in the playoffs it is `'L'`), or `null` before the final and for a goalie without one (#111)
 - `NHL.TeamsEnum.UTA` is 68 (was 59), and `NHL.TeamsReverseEnum[59]` is gone. 59 is now in `NHL.InactiveTeamsEnum`, also as `UTA`, so an object made by spreading both enums keeps only one of the IDs
 - `NHL.SeasonsArray` is typed `readonly number[]`, not a tuple of literal seasons, because it now follows the current season

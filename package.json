@@ -37,7 +37,7 @@
       "CHANGELOG.md"
    ],
    "engines": {
-      "node": ">=18"
+      "node": "^20.19.0 || >=22.12.0"
    },
    "scripts": {
       "build": "bunx tsup",
@@ -52,7 +52,8 @@
       "prepublishOnly": "bun run build",
       "lint": "bunx biome check .",
       "format": "bunx biome check --write .",
-      "check:package": "bunx publint && bunx @arethetypeswrong/cli --pack . --profile node16"
+      "check:package": "bunx publint && bunx @arethetypeswrong/cli --pack . --profile node16",
+      "check:node": "node scripts/check-node.mjs"
    },
    "keywords": [
       "nhl",

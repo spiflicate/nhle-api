@@ -11,6 +11,7 @@ bun install
 bun test
 bun run lint
 bun run typecheck
+bun run build && bun run check:node   # load the built package on your Node version
 ```
 
 ## API drift check

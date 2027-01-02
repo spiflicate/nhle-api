@@ -14,7 +14,7 @@ The NHL doesn't document these APIs, so the response types are written against w
 npm install nhle-api
 ```
 
-Ships ESM and CommonJS builds with type declarations. Requires Node 18 or later.
+Ships ESM and CommonJS builds with type declarations. Requires Node 20.19 or later, or 22.12 or later on Node 22.
 
 ## Quick start
 
