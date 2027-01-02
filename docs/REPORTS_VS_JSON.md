@@ -202,7 +202,7 @@ SS player rows don't add up to team rows in 9/10 sampled 2019-20 games (0-3 per 
 - ~~`parseShotSummary` throws `Invalid goals-shots 1-0`~~ (2020030114 NYI p3 team summary; 2024020794 Quinton Byfield p1): the report prints a goal without a shot. Fixed in #62: the report is returned as printed, with a warning.
 - `parseGameSummary` fails `Unbalanced Game Summary table markup` for 46/205 games (all of 2007-08 to 2010-11, plus a few later).
 - `FaceoffStrengthLabel` docs mention `6v5`; FS never printed one in 203 reports.
-- `playByPlay` loses a whole report for one corrupted clock (2013020083).
+- ~~`playByPlay` loses a whole report for one corrupted clock~~ (2013020083). Fixed in #112: the clock is `null`, with a warning.
 
 ## Unresolved
 

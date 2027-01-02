@@ -9672,7 +9672,8 @@
       "$.start": "object",
       "$.start.local": "string",
       "$.start.utc": "string",
-      "$.start.zone": "string"
+      "$.start.zone": "string",
+      "$.warnings": "array"
    },
    "reports.playByPlay": {
       "$": "object",
@@ -9704,7 +9705,8 @@
       "$.homeTeam.abbrev": "string",
       "$.homeTeam.id": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.playByPlay (2010-11)": {
       "$": "object",
@@ -9736,7 +9738,8 @@
       "$.homeTeam.abbrev": "string",
       "$.homeTeam.id": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.playByPlay (raw)": {
       "$": "string"
@@ -9771,7 +9774,8 @@
       "$.homeTeam.abbrev": "string",
       "$.homeTeam.id": "number",
       "$.source": "string",
-      "$.total": "number"
+      "$.total": "number",
+      "$.warnings": "array"
    },
    "reports.eventSummary": {
       "$": "object",
@@ -11238,7 +11242,8 @@
       "$.officials.referees[].sweaterNumber": "number",
       "$.officials.standbyLinespeople": "array",
       "$.officials.standbyReferees": "array",
-      "$.source": "string"
+      "$.source": "string",
+      "$.warnings": "array"
    },
    "reports.playingRoster (2007-08)": {
       "$": "object",
@@ -11290,7 +11295,8 @@
       "$.officials.referees[].sweaterNumber": "number",
       "$.officials.standbyLinespeople": "array",
       "$.officials.standbyReferees": "array",
-      "$.source": "string"
+      "$.source": "string",
+      "$.warnings": "array"
    },
    "reports.playingRoster (2010-11)": {
       "$": "object",
@@ -11342,7 +11348,8 @@
       "$.officials.referees[].sweaterNumber": "number",
       "$.officials.standbyLinespeople": "array",
       "$.officials.standbyReferees": "array",
-      "$.source": "string"
+      "$.source": "string",
+      "$.warnings": "array"
    },
    "reports.playingRoster (raw)": {
       "$": "string"

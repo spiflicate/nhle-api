@@ -26,10 +26,14 @@ import {
    isPosition,
    playerIdFor,
    positive,
-   runParser,
    sweaterNumber,
 } from './parser.ts';
 import type { ShiftRoster } from './shifts.ts';
+import {
+   inconsistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 /**
  * Event codes seen in reports from 2010-11 to 2026-27. Others may appear;
@@ -81,12 +85,15 @@ export interface ReportEvent {
    eventNumber: number;
    /** 1-3, then 4 and up for overtime; a regular-season shootout is 5. */
    period: number;
-   /** Missing on events that carry no strength, such as period start and end. */
+   /**
+    * Null on events that carry no strength, such as period start and end, and
+    * when it can't be read, with a warning.
+    */
    strength: ReportStrength | null;
-   /** Time elapsed in the period, `MM:SS`. */
-   elapsed: string;
-   /** Time remaining in the period, `MM:SS`. */
-   remaining: string;
+   /** Time elapsed in the period, `MM:SS`. Null when it can't be read, with a warning. */
+   elapsed: string | null;
+   /** Time remaining in the period, `MM:SS`. Null when it can't be read, with a warning. */
+   remaining: string | null;
    type: ReportEventType;
    /** As printed, e.g. `EDM won Neu. Zone - EDM #97 MCDAVID vs MIN #14 ERIKSSON EK`. Empty when the report has none. */
    description: string;
@@ -101,7 +108,8 @@ export interface ReportTeam {
    abbrev: string;
 }
 
-export interface PlayByPlayReport {
+/** `warnings` lists the clocks and strengths that can't be read or are out of range. */
+export interface PlayByPlayReport extends ReportWarnings {
    gameId: number;
    source: 'html';
    awayTeam: ReportTeam;
@@ -119,11 +127,15 @@ function isStrength(value: string): value is ReportStrength {
 const AWAY_ON_ICE = 6;
 const HOME_ON_ICE = 7;
 
-/** `M:SS` or `MM:SS` to `MM:SS` */
-function clock(value: string, event: number): string {
+/**
+ * `M:SS` or `MM:SS` to `MM:SS`. An unreadable clock is null, with a warning:
+ * 2013020083 prints a stray period end at `-16:0-1`.
+ */
+function clock(value: string, event: number): string | null {
    const match = /^(\d{1,2}):([0-5]\d)$/.exec(value);
-   if (!match || Number(match[1]) > 20)
-      throw new ParseError(`Invalid clock ${value} on event ${event}`);
+   if (!match || Number(match[1]) * 60 + Number(match[2]) > 1200)
+      inconsistent(`Invalid clock ${value} on event ${event}`);
+   if (!match) return null;
    return `${match[1]?.padStart(2, '0')}:${match[2]}`;
 }
 
@@ -188,12 +200,11 @@ function readEvent(
          `Invalid period ${printedPeriod} on event ${eventNumber}`,
       );
    if (strength && !isStrength(strength))
-      throw new ParseError(
-         `Invalid strength ${strength} on event ${eventNumber}`,
-      );
+      inconsistent(`Invalid strength ${strength} on event ${eventNumber}`);
    const times = (time ?? '').split(' ');
-   if (times.length !== 2)
-      throw new ParseError(`Invalid time ${time} on event ${eventNumber}`);
+   const readable = times.length === 2;
+   if (!readable)
+      inconsistent(`Invalid time ${time} on event ${eventNumber}`);
    if (!type || !/^[A-Z]+$/.test(type))
       throw new ParseError(
          `Invalid event type ${type} on event ${eventNumber}`,
@@ -206,8 +217,8 @@ function readEvent(
       eventNumber,
       period,
       strength: strength && isStrength(strength) ? strength : null,
-      elapsed: clock(times[0] ?? '', eventNumber),
-      remaining: clock(times[1] ?? '', eventNumber),
+      elapsed: readable ? clock(times[0] ?? '', eventNumber) : null,
+      remaining: readable ? clock(times[1] ?? '', eventNumber) : null,
       type,
       description: description ?? '',
       onIce: {
@@ -244,7 +255,7 @@ export function parsePlayByPlay(
    html: string,
    roster: ShiftRoster,
 ): APIResult<PlayByPlayReport> {
-   return runParser('Play-by-Play', (): PlayByPlayReport => {
+   return runCheckedParser('Play-by-Play', () => {
       checkRoster(roster, gameId);
       const root = readReport(html, 'Play-by-Play');
       checkGameNumber(root, gameId, 'Play-by-Play');
@@ -260,7 +271,7 @@ export function parsePlayByPlay(
          throw new ParseError('Play-by-Play report contains no events');
       return {
          gameId,
-         source: 'html',
+         source: 'html' as const,
          awayTeam: { id: roster.awayTeam.id, abbrev: away },
          homeTeam: { id: roster.homeTeam.id, abbrev: home },
          total: events.length,

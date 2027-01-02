@@ -13,6 +13,7 @@ import { type GameTimes, parseGameTimes } from './parse.ts';
 import { checkGameNumber, clockSeconds } from './parser.ts';
 import {
    consistent,
+   inconsistent,
    type ReportWarnings,
    runCheckedParser,
 } from './warnings.ts';
@@ -95,8 +96,9 @@ export interface SummaryStar {
 
 /**
  * Data printed on the GS sheet, not merged with JSON game statistics.
- * `warnings` lists figures the sheet prints that contradict each other;
- * see `checkSummary` for what is compared.
+ * `warnings` lists figures the sheet prints that contradict each other (see
+ * `checkSummary` for what is compared), times without a UTC time and an
+ * unreadable attendance.
  */
 export interface GameSummary extends ReportWarnings {
    gameId: number;
@@ -104,7 +106,10 @@ export interface GameSummary extends ReportWarnings {
    times: GameTimes;
    awayTeam: SummaryTeam;
    homeTeam: SummaryTeam;
-   /** Null until it is printed, which can be after the final. */
+   /**
+    * Null until it is printed, which can be after the final, and when it
+    * can't be read, with a warning.
+    */
    attendance: number | null;
    venue: string | null;
    /**
@@ -377,7 +382,9 @@ export function parseGameSummary(
 ): APIResult<GameSummary> {
    const times = parseGameTimes(html, scheduledStart);
    if (!times.success) return times;
+   const { warnings: timeWarnings, ...printedTimes } = times.data;
    return runCheckedParser('Game Summary', () => {
+      for (const warning of timeWarnings) inconsistent(warning);
       const root = readReport(html, 'Game Summary');
       checkGameNumber(root, gameId, 'Game Summary');
       const tables = descendants(root, 'table');
@@ -408,12 +415,20 @@ export function parseGameSummary(
          };
       };
       const info = rows(byId('GameInfo')).flat();
-      const attendance = info
-         // Printed without the number until it is known: `Attendance at X`
-         .map((value) =>
-            /^Attendance\s+(?:([\d,]+)\s+)?at\s+(.+)$/.exec(value),
-         )
-         .find(Boolean);
+      // Printed without the number until it is known: `Attendance at X`
+      const attendanceLine = info.find((value) =>
+         /^Attendance\s+\S/.test(value),
+      );
+      const [, attendance, attendanceVenue] =
+         /^Attendance\s+(?:(?!at\s)(.+?)\s+)?at\s+(.+)$/.exec(
+            attendanceLine ?? '',
+         ) ?? [];
+      const readable =
+         attendance !== undefined && /^\d[\d,]*$/.test(attendance);
+      if (attendanceLine && !attendanceVenue)
+         inconsistent(`Unreadable attendance and venue: ${attendanceLine}`);
+      else if (attendance !== undefined && !readable)
+         inconsistent(`Unreadable attendance: ${attendance}`);
       const scoring = required(
          matching(['G', 'Per', 'Time', 'Str', 'Team'])[0],
          'scoring table',
@@ -606,13 +621,13 @@ export function parseGameSummary(
       const summary: Omit<GameSummary, 'warnings'> = {
          gameId,
          source: 'html',
-         times: times.data,
+         times: printedTimes,
          awayTeam: team('Visitor'),
          homeTeam: team('Home'),
-         attendance: attendance?.[1]
-            ? integer(attendance[1].replaceAll(',', ''))
+         attendance: readable
+            ? integer(attendance.replaceAll(',', ''))
             : null,
-         venue: attendance?.[2] ?? venueAlone(info),
+         venue: attendanceVenue ?? venueAlone(info),
          status: required(info[info.length - 1], 'status'),
          goals,
          penalties,

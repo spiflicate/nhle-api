@@ -33,7 +33,7 @@ import {
    type FaceoffSummaryReport,
    parseFaceoffSummary,
 } from './faceoff-summary.ts';
-import { type GameTimes, parseGameTimes } from './parse.ts';
+import { type GameTimesReport, parseGameTimes } from './parse.ts';
 import { type PlayByPlayReport, parsePlayByPlay } from './play-by-play.ts';
 import {
    type PlayingRosterReport,
@@ -77,7 +77,7 @@ export type {
    FaceoffSummaryTeam,
 } from './faceoff-summary.ts';
 export type { FaceoffRecord, FaceoffZones } from './faceoffs.ts';
-export type { GameTimes, ReportTime } from './parse.ts';
+export type { GameTimes, GameTimesReport, ReportTime } from './parse.ts';
 export type {
    PlayByPlayReport,
    ReportEvent,
@@ -248,12 +248,12 @@ export function url(gameId: GameId, code: ReportCode): string {
  *
  * Times are printed in the venue's local zone and converted to UTC. A
  * zone abbreviation other than the North American zones (including
- * PCT and ABT), GMT/BST, CET/CEST and EET/EEST gives a ParseError rather
- * than a guessed UTC time.
+ * PCT, ABT and MBT), GMT/BST, CET/CEST and EET/EEST gives `utc: null` and
+ * a warning rather than a guessed UTC time.
  *
  * The report prints times without am/pm, so the start is read as the am
  * or pm time that falls between 1 hour before and 6 hours after the
- * scheduled start; when neither does, the result is a ParseError. The
+ * scheduled start; when neither does, `utc` is null, with a warning. The
  * scheduled start comes from `options.scheduledStart`, or else from the
  * game's boxscore (one more request).
  *
@@ -263,7 +263,7 @@ export function url(gameId: GameId, code: ReportCode): string {
  * times (`start` is null until the puck drops, `end` until the game
  * ends); a game whose report isn't published yet, which happens one to
  * two hours before the scheduled start, gives a NotFoundError result,
- * and a header that can't be read or converted a ParseError.
+ * and a header without a game date a ParseError.
  * For the full report (parsed or raw HTML), use {@link gameSummary}.
  *
  * @example
@@ -277,7 +277,7 @@ export function url(gameId: GameId, code: ReportCode): string {
 export async function gameTimes(
    gameId: GameId,
    options: GameTimesOptions = {},
-): Promise<APIResult<GameTimes>> {
+): Promise<APIResult<GameTimesReport>> {
    const result = await summaryReport(gameId, options);
    if (!result.success) return result;
    const times = parseGameTimes(
@@ -304,8 +304,9 @@ export async function gameTimes(
  * Figures the sheet prints that contradict each other (goals listed vs the
  * score, period rows vs the TOT row, goalie lines vs the other team's goals
  * and shots or the strength times) are returned as printed and listed in
- * `warnings`. `raw: true` returns GS HTML without parsing or a boxscore
- * lookup. {@link gameTimes} reads only the header and has no `warnings`.
+ * `warnings`, along with an unreadable attendance and times that can't be
+ * converted to UTC. `raw: true` returns GS HTML without parsing or a boxscore
+ * lookup.
  */
 export function gameSummary(
    gameId: GameId,
@@ -497,7 +498,8 @@ export async function shifts(
  * Supported from 2007-08 on; older reports use other markup and give a
  * ParseError. A report that isn't published yet gives the client's error
  * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
- * number gives a ParseError, never partial data.
+ * number gives a ParseError. A clock or strength that can't be read is null,
+ * with a message in `warnings`.
  *
  * @example
  * const result = await reports.playByPlay(2026020494);
@@ -843,7 +845,8 @@ export async function faceoffComparison(
  * Supported from 2007-08 on; the 2006-07 report uses other markup and gives
  * a ParseError. A report that isn't published yet gives the client's error
  * (NotFoundError). An unreadable row or an unmapped or ambiguous sweater
- * number gives a ParseError, never partial data.
+ * number gives a ParseError. A captain marker that doesn't match the printed
+ * style is a message in `warnings`; `captaincy` follows the marker.
  *
  * @example
  * const result = await reports.playingRoster(2026020494);

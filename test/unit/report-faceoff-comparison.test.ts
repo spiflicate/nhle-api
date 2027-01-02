@@ -306,10 +306,9 @@ describe('HTML faceoff comparison errors', () => {
       );
    });
 
-   it('rejects more faceoffs won than taken', () => {
-      // Not representable (lost would be negative), so not a warning.
-      expect(parseError(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
-         'Invalid faceoff figure "4-3 / 100%"',
+   it('warns about more faceoffs won than taken', () => {
+      expect(warnings(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
+         'More won than taken: 4-3',
       );
    });
 

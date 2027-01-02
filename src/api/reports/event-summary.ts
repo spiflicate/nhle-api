@@ -15,6 +15,7 @@
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { PositionCode } from '#/types/index.ts';
+import { checkFaceoffs } from './faceoffs.ts';
 import {
    cells,
    descendants,
@@ -178,11 +179,7 @@ function signed(value: string | undefined, what: string): number {
 
 function percent(value: string | undefined, what: string): number | null {
    if (value === '') return null;
-   if (
-      value === undefined ||
-      !/^\d{1,3}$/.test(value) ||
-      Number(value) > 100
-   )
+   if (value === undefined || !/^\d{1,3}$/.test(value))
       throw new ParseError(`Invalid ${what}: ${value}`);
    return Number(value);
 }
@@ -394,8 +391,10 @@ function shotsCell(value: string | undefined): EventSummaryShots {
    if (!match) throw new ParseError(`Invalid shots summary: ${value}`);
    const goals = Number(match[1]);
    const shots = Number(match[2]);
-   if (goals > shots)
-      throw new ParseError(`Invalid shots summary: ${value}`);
+   consistent(
+      goals <= shots,
+      `More goals than shots in the shots summary: ${value}`,
+   );
    return { goals, shots };
 }
 
@@ -407,12 +406,7 @@ function faceoffCell(value: string | undefined): EventSummaryFaceoffs {
    const won = Number(match[1]);
    const total = Number(match[2]);
    const printed = Number(match[3]);
-   if (won > total || printed > 100)
-      throw new ParseError(`Invalid faceoff summary: ${value}`);
-   consistent(
-      printed === roundedPercent(won, total - won),
-      `Percentage ${printed}% doesn't match ${won}-${total} in the faceoff summary`,
-   );
+   checkFaceoffs(won, total, printed, 'the faceoff summary');
    return { won, total, pct: printed };
 }
 

@@ -12,11 +12,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `reports.gameSummary`: read a goalie's decision from `decision`, not from the end of `name`. Code that builds `SummaryGoalie` objects must also set `decision` (#111)
 - `NHL.TeamsEnum.UTA` is now 68, the Utah Mammoth. For the 2024-25 Utah Hockey Club (59), use `NHL.InactiveTeamsEnum.UTA`
 - `getTeamLogoUrl`: ask for `secondary` only for CGY and WSH, or catch the `RangeError` and use the primary logo
+- `reports.playByPlay`: check an event's `elapsed` and `remaining` for `null` before using them (#112)
+- `reports.gameTimes` and `reports.gameSummary`: check a time's `utc` for `null`. Code that builds `GameTimesReport`, `PlayByPlayReport` or `PlayingRosterReport` objects must also set `warnings`
 
 ### Changed
 
 Breaking:
 
+- Some odd values no longer lose a whole report. Each is returned as printed, or as `null` when it can't be read, with a message in `warnings`, which `gameTimes`, `playByPlay` and `playingRoster` now have too:
+  - `reports.playByPlay`: an unreadable clock or strength is `null`. 2013020083 can be read again (#112)
+  - `reports.gameTimes` and `reports.gameSummary`: a time in an unknown zone, a time that doesn't exist (`2:76`), or a start that isn't near the scheduled one has `utc: null`. So does the end when the start has none
+  - `reports.eventSummary`, `faceoffSummary` and `faceoffComparison`: more goals than shots, more faceoffs won than taken, or a percentage over 100
+  - `reports.playingRoster`: a captain marker that doesn't match the printed style
+  - `reports.gameSummary`: an unreadable attendance is `null`, with a warning, and the venue is still read
 - `reports.gameSummary`: a goalie's `name` no longer ends with the decision once the game is final (`SOROKIN, ILYA (W)` is now `SOROKIN, ILYA`), so it is the same during and after the game. The decision is in the new `decision` field: `'W'`, `'L'`, `'OT'` (a regular-season overtime or shootout loss; in the playoffs it is `'L'`), or `null` before the final and for a goalie without one (#111)
 - `NHL.TeamsEnum.UTA` is 68 (was 59), and `NHL.TeamsReverseEnum[59]` is gone. 59 is now in `NHL.InactiveTeamsEnum`, also as `UTA`, so an object made by spreading both enums keeps only one of the IDs
 - `NHL.SeasonsArray` is typed `readonly number[]`, not a tuple of literal seasons, because it now follows the current season
@@ -35,6 +43,7 @@ Other:
 
 ### Fixed
 
+- `reports.gameTimes` and `reports.gameSummary` read `MBT`, the zone Winnipeg's reports print since November 2026. They gave a `ParseError` for games played there
 - Years and seasons are accepted up to the current season, instead of stopping at 2025-26. `gc.game.playoffBracket(2027)` failed with a `ValidationError`, and `playoffBracket()` would have from January 1, 2027
 - Functions that take a team ID accept 68, the Utah Mammoth
 - `getSeason` uses a `'YYYY-MM-DD'` or `'YYYY-MM'` string as written, so `'2024-07-01'` gives `20242025` (it gave `20232024`), and an impossible date such as `'2024-02-31'` throws a `RangeError`
