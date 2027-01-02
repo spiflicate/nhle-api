@@ -315,7 +315,18 @@ const team = normalizeAbbrev('TB'); // 'TBL'
 const path = resolvePath('/teams/{team}', { team }); // '/teams/TBL'
 ```
 
-It exports the `NHL` constants, date helpers, `normalizeAbbrev`, `resolvePath`, the Cayenne query builder, team branding (colors, including historical ones) and logo URL helpers. Only CGY and WSH have a secondary logo; `getTeamLogoUrl` throws a `RangeError` if you ask for another team's.
+`normalizeAbbrev` knows the team codes used by ESPN, Yahoo, Fantrax, Frozen Tools, CBS, PuckPedia and Hockey-Reference. Some codes depend on the season or the source: `WIN` is the NHL's code for the original Jets, but some sources use it for today's. For those, create a normalizer with settings:
+
+```ts
+import { createAbbrevNormalizer } from 'nhle-api/toolkit';
+
+const normalize = createAbbrevNormalizer({
+   season: 20262027, // 'WIN' gives 'WPG'
+   aliases: { VGS: 'VGK' }, // codes only your source uses
+});
+```
+
+It exports the `NHL` constants, date helpers, `normalizeAbbrev`, `createAbbrevNormalizer`, `resolvePath`, the Cayenne query builder, team branding (colors, including historical ones) and logo URL helpers. Only CGY and WSH have a secondary logo; `getTeamLogoUrl` throws a `RangeError` if you ask for another team's.
 
 ## Docs
 
