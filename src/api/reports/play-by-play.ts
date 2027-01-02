@@ -133,7 +133,7 @@ const HOME_ON_ICE = 7;
  */
 function clock(value: string, event: number): string | null {
    const match = /^(\d{1,2}):([0-5]\d)$/.exec(value);
-   if (!match || Number(match[1]) > 20)
+   if (!match || Number(match[1]) * 60 + Number(match[2]) > 1200)
       inconsistent(`Invalid clock ${value} on event ${event}`);
    if (!match) return null;
    return `${match[1]?.padStart(2, '0')}:${match[2]}`;

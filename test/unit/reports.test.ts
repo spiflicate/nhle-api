@@ -202,7 +202,17 @@ describe('parseGameTimes', () => {
          line: 'Start 7:15 ET; End 9:50 EST',
          start: { local: '7:15', zone: 'ET', utc: null },
          end: { local: '9:50', zone: 'EST', utc: null },
-         warnings: ["Unknown time zone 'ET' in 'Start 7:15 ET'"],
+         warnings: [
+            "Unknown time zone 'ET' in 'Start 7:15 ET'",
+            "'End 9:50 EST' can't be converted to UTC without the start",
+         ],
+      },
+      {
+         name: 'a time that does not exist',
+         line: 'Start 7:15 EST; End 9:76 EST',
+         start: { local: '7:15', zone: 'EST', utc: '2027-03-07T00:15:00Z' },
+         end: { local: '9:76', zone: 'EST', utc: null },
+         warnings: ["Invalid time in 'End 9:76 EST'"],
       },
       {
          name: 'no zone',
@@ -287,7 +297,7 @@ describe('parseGameTimes', () => {
          utc: null,
       });
       expect(result.data.end?.utc).toBeNull();
-      expect(result.data.warnings).toHaveLength(1);
+      expect(result.data.warnings).toHaveLength(2);
       expect(result.data.warnings[0]).toContain(
          'scheduled start 2026-10-25T12:00:00Z',
       );

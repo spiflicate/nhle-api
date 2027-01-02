@@ -29,6 +29,22 @@ const ZONES = ['offensive', 'defensive', 'neutral', 'total'] as const;
 
 const none = (): FaceoffRecord => ({ won: 0, lost: 0, total: 0 });
 
+/** Warns about more faceoffs won than taken, or else a percentage that doesn't match. */
+export function checkFaceoffs(
+   won: number,
+   total: number,
+   percent: number,
+   where: string,
+): void {
+   if (won > total)
+      inconsistent(`More won than taken: ${won}-${total} in ${where}`);
+   else
+      consistent(
+         percent === (total ? Math.round((100 * won) / total) : 0),
+         `Percentage ${percent}% doesn't match ${won}-${total} in ${where}`,
+      );
+}
+
 /**
  * A printed faceoff cell, blank for none. `format` captures won, total and
  * percent (FS prints `9-19/47%`, FC `9-19 / 47%`). More won than taken, or a
@@ -46,13 +62,7 @@ export function faceoffRecord(
    const percent = Number(match?.[3]);
    if (!match)
       throw new ParseError(`Invalid faceoff figure "${text}" in ${where}`);
-   if (won > total)
-      inconsistent(`More won than taken: "${text}" in ${where}`);
-   else
-      consistent(
-         percent === (total ? Math.round((100 * won) / total) : 0),
-         `Percentage ${percent}% doesn't match ${won}-${total} in ${where}`,
-      );
+   checkFaceoffs(won, total, percent, where);
    return { won, lost: Math.max(0, total - won), total };
 }
 
@@ -89,8 +99,9 @@ export function addFaceoffs(
    );
 }
 
+/** Compares the printed figures; `lost` is derived from them. */
 export function sameFaceoffs(a: FaceoffRecord, b: FaceoffRecord): boolean {
-   return a.won === b.won && a.lost === b.lost && a.total === b.total;
+   return a.won === b.won && a.total === b.total;
 }
 
 /** Zone by zone. */

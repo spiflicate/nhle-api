@@ -15,6 +15,7 @@
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
 import type { PositionCode } from '#/types/index.ts';
+import { checkFaceoffs } from './faceoffs.ts';
 import {
    cells,
    descendants,
@@ -405,13 +406,7 @@ function faceoffCell(value: string | undefined): EventSummaryFaceoffs {
    const won = Number(match[1]);
    const total = Number(match[2]);
    const printed = Number(match[3]);
-   if (won > total)
-      inconsistent(`More won than taken in the faceoff summary: ${value}`);
-   else
-      consistent(
-         printed === (roundedPercent(won, total - won) ?? 0),
-         `Percentage ${printed}% doesn't match ${won}-${total} in the faceoff summary`,
-      );
+   checkFaceoffs(won, total, printed, 'the faceoff summary');
    return { won, total, pct: printed };
 }
 

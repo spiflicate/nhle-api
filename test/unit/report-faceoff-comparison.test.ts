@@ -308,7 +308,7 @@ describe('HTML faceoff comparison errors', () => {
 
    it('warns about more faceoffs won than taken', () => {
       expect(warnings(edit(MODERN, '1-3 / 33%', '4-3 / 100%'))).toContain(
-         'More won than taken: "4-3 / 100%"',
+         'More won than taken: 4-3',
       );
    });
 

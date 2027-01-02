@@ -16,8 +16,9 @@ export interface ReportTime {
    zone: string;
    /**
     * The time in UTC, e.g. '2026-10-25T19:16:00Z'. Null when it can't be
-    * worked out: an unknown zone, or a start that isn't near the scheduled
-    * one. A warning says which.
+    * worked out: a time that doesn't exist (`2:76`), an unknown zone, a start
+    * that isn't near the scheduled one, or an end whose start has no UTC
+    * time. A warning says which.
     */
    utc: string | null;
 }
@@ -133,19 +134,24 @@ export function parseGameTimes(
    if (end && !start) return failure(`'${end[0].trim()}' without a start`);
 
    const warnings: string[] = [];
-   const knownZone = (match: RegExpExecArray): boolean => {
-      const zone = match[3];
+   // Whether a printed time exists and its zone is known
+   const convertible = (match: RegExpExecArray): boolean => {
+      const [printed, hour, minute, zone] = match;
+      if (Number(hour) > 23 || Number(minute) > 59) {
+         warnings.push(`Invalid time in '${printed.trim()}'`);
+         return false;
+      }
       if (zone !== undefined && Object.hasOwn(ZONE_OFFSETS, zone))
          return true;
       warnings.push(
-         `Unknown time zone ${zone === undefined ? '(none)' : `'${zone}'`} in '${match[0].trim()}'`,
+         `Unknown time zone ${zone === undefined ? '(none)' : `'${zone}'`} in '${printed.trim()}'`,
       );
       return false;
    };
 
    // Minutes after local midnight of the game date
    let startMinutes: number | null = null;
-   if (start && knownZone(start)) {
+   if (start && convertible(start)) {
       startMinutes = scheduledStart
          ? scheduledToMinutes(start, date, scheduledStart)
          : startToMinutes(start);
@@ -155,10 +161,15 @@ export function parseGameTimes(
          );
    }
    // The end is only am or pm relative to the start
-   const endMinutes =
-      end && knownZone(end) && startMinutes !== null
-         ? endToMinutes(end, startMinutes)
-         : null;
+   let endMinutes: number | null = null;
+   if (end && convertible(end)) {
+      if (startMinutes !== null)
+         endMinutes = endToMinutes(end, startMinutes);
+      else
+         warnings.push(
+            `'${end[0].trim()}' can't be converted to UTC without the start`,
+         );
+   }
 
    return {
       success: true,

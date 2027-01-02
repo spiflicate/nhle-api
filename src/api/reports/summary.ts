@@ -96,8 +96,9 @@ export interface SummaryStar {
 
 /**
  * Data printed on the GS sheet, not merged with JSON game statistics.
- * `warnings` lists figures the sheet prints that contradict each other;
- * see `checkSummary` for what is compared.
+ * `warnings` lists figures the sheet prints that contradict each other (see
+ * `checkSummary` for what is compared), times without a UTC time and an
+ * unreadable attendance.
  */
 export interface GameSummary extends ReportWarnings {
    gameId: number;
@@ -414,16 +415,20 @@ export function parseGameSummary(
          };
       };
       const info = rows(byId('GameInfo')).flat();
-      const attendance = info
-         // Printed without the number until it is known: `Attendance at X`
-         .map((value) =>
-            /^Attendance\s+(?:([\d,]+)\s+)?at\s+(.+)$/.exec(value),
-         )
-         .find(Boolean);
-      const unreadable = attendance
-         ? undefined
-         : info.find((value) => /^Attendance\b/.test(value));
-      if (unreadable) inconsistent(`Unreadable attendance: ${unreadable}`);
+      // Printed without the number until it is known: `Attendance at X`
+      const attendanceLine = info.find((value) =>
+         /^Attendance\s+\S/.test(value),
+      );
+      const [, attendance, attendanceVenue] =
+         /^Attendance\s+(?:(?!at\s)(.+?)\s+)?at\s+(.+)$/.exec(
+            attendanceLine ?? '',
+         ) ?? [];
+      const readable =
+         attendance !== undefined && /^\d[\d,]*$/.test(attendance);
+      if (attendanceLine && !attendanceVenue)
+         inconsistent(`Unreadable attendance and venue: ${attendanceLine}`);
+      else if (attendance !== undefined && !readable)
+         inconsistent(`Unreadable attendance: ${attendance}`);
       const scoring = required(
          matching(['G', 'Per', 'Time', 'Str', 'Team'])[0],
          'scoring table',
@@ -619,10 +624,10 @@ export function parseGameSummary(
          times: printedTimes,
          awayTeam: team('Visitor'),
          homeTeam: team('Home'),
-         attendance: attendance?.[1]
-            ? integer(attendance[1].replaceAll(',', ''))
+         attendance: readable
+            ? integer(attendance.replaceAll(',', ''))
             : null,
-         venue: attendance?.[2] ?? venueAlone(info),
+         venue: attendanceVenue ?? venueAlone(info),
          status: required(info[info.length - 1], 'status'),
          goals,
          penalties,

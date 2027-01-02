@@ -312,13 +312,30 @@ describe('Game Summary parser', () => {
             'Game Summary report is not for game 2026020180',
          );
    });
-   it('warns about an attendance it cannot read', () => {
+   it.each(['18,1x7', ',', '18 117'])(
+      'warns about the attendance %s and keeps the venue',
+      (printed) => {
+         const summary = parsed(
+            FIXTURE.replace('Attendance 18,117', `Attendance ${printed}`),
+         );
+         expect(summary.attendance).toBeNull();
+         expect(summary.venue).toBe('United Center');
+         expect(summary.warnings).toEqual([
+            `Unreadable attendance: ${printed}`,
+         ]);
+      },
+   );
+   it('warns when the whole attendance line is unreadable', () => {
       const summary = parsed(
-         FIXTURE.replace('Attendance 18,117', 'Attendance 18,1x7'),
+         FIXTURE.replace(
+            'Attendance 18,117&nbsp;at&nbsp;United Center',
+            'Attendance 18,117',
+         ),
       );
-      expect(summary.attendance).toBeNull();
-      expect(summary.warnings).toHaveLength(1);
-      expect(summary.warnings[0]).toContain('Unreadable attendance');
+      expect([summary.attendance, summary.venue]).toEqual([null, null]);
+      expect(summary.warnings).toEqual([
+         'Unreadable attendance and venue: Attendance 18,117',
+      ]);
    });
    it('passes on a warning about the times', () => {
       const html = FIXTURE.replaceAll('CDT', 'XYZ');

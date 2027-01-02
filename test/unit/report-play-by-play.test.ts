@@ -269,9 +269,14 @@ describe('HTML play-by-play parsing', () => {
    });
 
    it('warns about a clock past 20 minutes and a missing clock', () => {
-      const late = parsed(MODERN.replace('20:00<br>0:00', '25:00<br>0:00'));
-      expect(late.warnings[0]).toContain('Invalid clock 25:00');
-      expect(late.events.some((e) => e.elapsed === '25:00')).toBeTrue();
+      expect(parsed().warnings).toEqual([]);
+      for (const clock of ['20:01', '25:00']) {
+         const late = parsed(
+            MODERN.replace('20:00<br>0:00', `${clock}<br>0:00`),
+         );
+         expect(late.warnings[0]).toContain(`Invalid clock ${clock}`);
+         expect(late.events.some((e) => e.elapsed === clock)).toBeTrue();
+      }
       const one = parsed(MODERN.replace('20:00<br>0:00', '20:00'));
       expect(one.warnings[0]).toContain('Invalid time 20:00');
       expect(

@@ -238,13 +238,14 @@ const result = await reports.gameTimes(2026020180);
 //   date: '2026-10-25',
 //   start: { local: '2:16', zone: 'CDT', utc: '2026-10-25T19:16:00Z' },
 //   end:   { local: '4:48', zone: 'CDT', utc: '2026-10-25T21:48:00Z' },
+//   warnings: [],
 // }
 ```
 
 The report prints 12-hour local times with a zone abbreviation and no am/pm:
 
-- Times convert to UTC for EST/EDT, CST/CDT, MST/MDT, PST/PDT, PCT (Vancouver) and ABT (Edmonton, Calgary) since November 1, 2026, GMT/BST, CET/CEST and EET/EEST. Any other abbreviation, or a time without one, gives a `ParseError` rather than a UTC time that could be wrong.
-- The start is the am or pm reading that falls between 1 hour before and 6 hours after the scheduled start, and a `ParseError` when neither does. The end is the first matching time after the start, so an end past midnight falls on the next day.
+- Times convert to UTC for EST/EDT, CST/CDT, MST/MDT, PST/PDT, PCT (Vancouver), ABT (Edmonton, Calgary) and MBT (Winnipeg) since November 1, 2026, GMT/BST, CET/CEST and EET/EEST. Any other abbreviation, a time without one, or a time that doesn't exist gives `utc: null` and a warning rather than a UTC time that could be wrong.
+- The start is the am or pm reading that falls between 1 hour before and 6 hours after the scheduled start; when neither does, `utc` is `null`, with a warning. The end is the first matching time after the start, so an end past midnight falls on the next day. Without the start's `utc`, the end has none either.
 - The scheduled start comes from the game's boxscore, fetched alongside the report. Pass `scheduledStart` (e.g. `startTimeUTC` from a schedule you already have) to skip that request.
 
 When the times appear, as seen on 2026-10-26:

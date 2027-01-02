@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parseFaceoffSummary } from '#/api/reports/faceoff-summary.ts';
+import { faceoffZones } from '#/api/reports/faceoffs.ts';
 import {
    type FaceoffSummaryOptions,
    type FaceoffSummaryReport,
    faceoffSummary,
    type ShiftRoster,
 } from '#/api/reports/index.ts';
+import { runCheckedParser } from '#/api/reports/warnings.ts';
 import type { APIResult } from '#/client/types.ts';
 import { config } from '#/config/index.ts';
 import {
@@ -280,7 +282,7 @@ describe('HTML faceoff summary failures', () => {
    it('warns about more faceoffs won than taken, as printed', () => {
       const report = parsed(edit(MODERN, '3-11/27%', '12-11/109%'));
       expect(report.warnings.join()).toContain(
-         'More won than taken: "12-11/109%"',
+         'More won than taken: 12-11',
       );
       expect(JSON.stringify(report)).toContain(
          '{"won":12,"lost":0,"total":11}',
@@ -342,6 +344,19 @@ describe('HTML faceoff summary failures', () => {
       ]);
       expect(report.homeTeam.periods.map((p) => p.period)).toEqual([
          1, 2, 3, 4,
+      ]);
+   });
+
+   it('does not blame zones that add up when one has more won than taken', () => {
+      const result = runCheckedParser('test', () =>
+         faceoffZones(
+            ['2-1/200%', '0-1/0%', '', '2-2/100%'],
+            /^(\d+)-(\d+)\/(\d+)%$/,
+            'a row',
+         ),
+      );
+      expect(result.success && result.data.warnings).toEqual([
+         'More won than taken: 2-1 in a row',
       ]);
    });
 

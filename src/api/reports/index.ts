@@ -304,8 +304,9 @@ export async function gameTimes(
  * Figures the sheet prints that contradict each other (goals listed vs the
  * score, period rows vs the TOT row, goalie lines vs the other team's goals
  * and shots or the strength times) are returned as printed and listed in
- * `warnings`. `raw: true` returns GS HTML without parsing or a boxscore
- * lookup. {@link gameTimes} reads only the header and has no `warnings`.
+ * `warnings`, along with an unreadable attendance and times that can't be
+ * converted to UTC. `raw: true` returns GS HTML without parsing or a boxscore
+ * lookup.
  */
 export function gameSummary(
    gameId: GameId,
