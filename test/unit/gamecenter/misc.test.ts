@@ -11,7 +11,14 @@
  * - partnerGame() - Get partner game info for a country
  */
 
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import {
+   afterEach,
+   beforeEach,
+   describe,
+   expect,
+   setSystemTime,
+   test,
+} from 'bun:test';
 import * as misc from '#/api/gamecenter/misc.ts';
 import { testData } from '../../test-utils.ts';
 import { expectValidationError } from '../helpers.ts';
@@ -156,6 +163,20 @@ describe('Misc Module', () => {
          expect(result).toBeDefined();
          expect(typeof result).toBe('object');
          expect(mockCalls[0]).toContain('meta/playoff-series/2024/A');
+      });
+
+      test.each([
+         ['2026-12-23T20:00:00Z', 2026],
+         ['2027-01-01T20:00:00Z', 2027],
+         ['2027-07-01T07:00:00Z', 2027],
+      ])('meta.playoffSeries at %s defaults to %i', async (now, year) => {
+         setSystemTime(new Date(now));
+         try {
+            await misc.meta.playoffSeries('A');
+         } finally {
+            setSystemTime();
+         }
+         expect(mockCalls[0]).toEndWith(`meta/playoff-series/${year}/A`);
       });
 
       test('meta.playoffSeries should handle string year', async () => {

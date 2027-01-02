@@ -13,7 +13,14 @@
  *   - all() - All rankings combined
  */
 
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import {
+   afterEach,
+   beforeEach,
+   describe,
+   expect,
+   setSystemTime,
+   test,
+} from 'bun:test';
 import * as draft from '#/api/gamecenter/draft.ts';
 import { ValidationError } from '#/errors/index.ts';
 
@@ -215,6 +222,72 @@ describe('Draft Module', () => {
          if (!result.success) {
             expect(result.error).toBeInstanceOf(ValidationError);
          }
+      });
+   });
+
+   describe('default year', () => {
+      /** The API has nothing for draft years after `latest` */
+      function publishedUpTo(latest: number): void {
+         globalThis.fetch = (async (url: string) => {
+            mockCalls.push(String(url));
+            const year = Number(
+               /draft\/\w+\/(\d{4})/.exec(String(url))?.[1],
+            );
+            return new Response('{}', {
+               status: year <= latest ? 200 : 404,
+            });
+         }) as unknown as typeof globalThis.fetch;
+      }
+
+      afterEach(() => {
+         setSystemTime();
+      });
+
+      test.each([
+         ['2027-01-15T20:00:00Z', 2026],
+         ['2027-07-01T06:59:59Z', 2026],
+         ['2027-07-01T07:00:00Z', 2027],
+      ])('picks at %s asks for the %i draft', async (now, year) => {
+         setSystemTime(new Date(now));
+         publishedUpTo(year);
+
+         const result = await draft.picks();
+
+         expect(result.success).toBeTrue();
+         expect(mockCalls).toHaveLength(1);
+         expect(mockCalls[0]).toEndWith(`draft/picks/${year}/all`);
+      });
+
+      test("rankings uses the calendar year once it's published", async () => {
+         setSystemTime(new Date('2027-01-15T20:00:00Z'));
+         publishedUpTo(2027);
+
+         const result = await draft.rankings().skatersNA();
+
+         expect(result.success).toBeTrue();
+         expect(mockCalls).toHaveLength(1);
+         expect(mockCalls[0]).toEndWith('draft/rankings/2027/1');
+      });
+
+      test('rankings falls back a year until then', async () => {
+         setSystemTime(new Date('2027-01-02T20:00:00Z'));
+         publishedUpTo(2026);
+
+         const result = await draft.rankings().goaliesNA();
+
+         expect(result.success).toBeTrue();
+         expect(mockCalls).toHaveLength(2);
+         expect(mockCalls[1]).toEndWith('draft/rankings/2026/3');
+      });
+
+      test('rankings keeps the 404 for a year that was asked for', async () => {
+         setSystemTime(new Date('2027-01-02T20:00:00Z'));
+         publishedUpTo(2026);
+
+         const result = await draft.rankings(2027).skatersNA();
+
+         expect(result.success).toBeFalse();
+         expect(mockCalls).toHaveLength(1);
       });
    });
 });

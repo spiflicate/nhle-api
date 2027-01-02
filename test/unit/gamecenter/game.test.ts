@@ -21,7 +21,14 @@
  * - networkTVSchedule() - Get TV schedule for a specific date
  */
 
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import {
+   afterEach,
+   beforeEach,
+   describe,
+   expect,
+   setSystemTime,
+   test,
+} from 'bun:test';
 import * as game from '#/api/gamecenter/game.ts';
 import { NotFoundError, ValidationError } from '#/errors/index.ts';
 import type { OfficialReportTOIShift } from '#/types/index.ts';
@@ -565,6 +572,21 @@ describe('Game Module', () => {
       test('playoffBracket should use default current year', async () => {
          await game.playoffBracket();
          expect(mockCalls[0]).toContain('playoff-bracket/');
+      });
+
+      test.each([
+         ['2026-12-23T20:00:00Z', 2026],
+         ['2027-01-01T20:00:00Z', 2027],
+         ['2027-07-01T07:00:00Z', 2027],
+      ])('playoffBracket at %s defaults to %i', async (now, year) => {
+         setSystemTime(new Date(now));
+         try {
+            await game.playoffBracket();
+         } finally {
+            setSystemTime();
+         }
+         expect(mockCalls).toHaveLength(1);
+         expect(mockCalls[0]).toEndWith(`playoff-bracket/${year}`);
       });
 
       test('playoffBracket should reject invalid year', async () => {
