@@ -344,6 +344,14 @@ export const officialReport = {
  * period and strength. It's the JSON form of the TH/TV HTML report that
  * `reports.shifts` parses, with NHL player IDs, so it needs no sweater
  * number join. Times are in seconds.
+ *
+ * The shifts are reliable, but two other parts aren't always (checked
+ * January 2027):
+ * - `reportHeader.puckDropTimeUTC` and `endTimeUTC` are hours off for venues
+ *   outside the Eastern time zone. `startTimeUTC`, the scheduled start, is
+ *   right.
+ * - A goalie's `timeOnIce` is doubled from 2010-11 to the end of March 2019.
+ *   Add up their shifts instead.
  * @param gameId - The unique identifier for the game (10-digit format)
  * @param team - The team's abbreviation (e.g. 'TOR'). 'home' and 'away'
  * aren't accepted

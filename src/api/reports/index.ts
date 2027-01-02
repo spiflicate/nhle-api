@@ -243,8 +243,7 @@ export function url(gameId: GameId, code: ReportCode): string {
  * compared. Its last period or game end is a less exact end: usually within
  * 3 minutes, but up to 7, and 52 in one game. Avoid `puckDropTimeUTC` and
  * `endTimeUTC` in `gc.game.officialReport.toiShift`: they are missing before
- * 2019-20 and were one to three hours early in 31 of 67 games (checked
- * December 2026).
+ * 2019-20 and hours off for venues outside the Eastern time zone.
  *
  * Times are printed in the venue's local zone and converted to UTC. A
  * zone abbreviation other than the North American zones (including
@@ -294,11 +293,11 @@ export async function gameTimes(
  *
  * **Why use it: partly only here.** Before 2023-24 the JSON APIs don't list
  * the players on the ice for a goal; since then `gc.game.pptReplay.frames`
- * tracks them. Goalies' ice time before 2019-20 is more accurate here:
- * `gc.game.officialReport.toiShift` doubles it. For the rest prefer the JSON:
- * goals and stars in `gc.game.landing` and penalties in `gc.game.playByPlay`,
- * both with player IDs; officials and the score and shots by period in
- * `gc.game.reports`; attendance in the `reportHeader` of
+ * tracks them. Goalies' ice time by strength is more accurate here before
+ * April 2019: `gc.game.officialReport.toiShift` doubles it. For the rest
+ * prefer the JSON: goals and stars in `gc.game.landing` and penalties in
+ * `gc.game.playByPlay`, both with player IDs; officials and the score and
+ * shots by period in `gc.game.reports`; attendance in the `reportHeader` of
  * `officialReport.toiShift`. For the times, see {@link gameTimes}.
  *
  * Figures the sheet prints that contradict each other (goals listed vs the

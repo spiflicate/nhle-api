@@ -31,9 +31,22 @@ export interface OfficialReportHeader {
    periodDescriptor: PeriodDescriptor;
    attendance: number;
    startTimeUTC: string;
-   /** Missing for older games */
+   /**
+    * When the game started. Missing before 2019-20.
+    *
+    * **Wrong for venues outside the Eastern time zone** since 2020-21, and in
+    * some 2019-20 games: the venue's local time was converted as if it were
+    * Eastern. A game in Vancouver is three hours early, one in Europe about
+    * six hours late. To correct it, add `easternUTCOffset` minus
+    * `venueUTCOffset`, but not for 2019-20, when most games are right. The
+    * first `period-start` event in `gc.game.wsc.playByPlay` has the right time
+    * (its `utc` is UTC, but has no `Z`).
+    */
    puckDropTimeUTC?: string;
-   /** Missing for older games */
+   /**
+    * When the game ended. Missing before 2019-20, and wrong in the same games
+    * and by the same amount as `puckDropTimeUTC`.
+    */
    endTimeUTC?: string;
    generatedTimeUTC: string;
    easternUTCOffset: UTCOffset;
@@ -77,6 +90,12 @@ export interface TimeOnIcePlayer {
       positionCode: PositionCode;
    };
    shifts: PlayerShift[];
+   /**
+    * Shifts and time on ice by period and for the game. **A goalie's
+    * `timeOnIce` is doubled** from 2010-11 to the end of March 2019, and wrong
+    * in a few 2009-10 games. For the right total, add up the `duration` of
+    * their `shifts`.
+    */
    periodSummary: {
       byPeriod: PeriodTimeOnIce[];
       totals: TimeOnIceSummary;
