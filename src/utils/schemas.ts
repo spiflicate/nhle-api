@@ -2,7 +2,12 @@ import { type Out, type Type, type } from 'arktype';
 import type { APIResult } from '#/client/types.ts';
 import { EDGE, NHL } from '#/constants/index.ts';
 import { ValidationError } from '#/errors/index.ts';
-import { getCurrentNHLDate, getNHLDate } from '#/utils/date.ts';
+import {
+   getCurrentNHLDate,
+   getCurrentNHLYear,
+   getCurrentSeason,
+   getNHLDate,
+} from '#/utils/date.ts';
 
 export function isParseError(value: unknown): value is type.errors {
    return value instanceof type.errors;
@@ -52,8 +57,10 @@ function numeric(isValid: (value: number) => boolean) {
       .pipe((v) => Number(v));
 }
 
+// The upper bound is read from the clock on each check, so a process that runs
+// past July 1 accepts the new season. The message keeps the bound from load.
 export const Year = numeric((v) =>
-   isIntegerBetween(v, NHL.START_YEAR, NHL.END_YEAR),
+   isIntegerBetween(v, NHL.START_YEAR, NHL.CURRENT.YEAR),
 ).describe(`a valid year from ${NHL.START_YEAR} to ${NHL.END_YEAR}`);
 
 export const NHLMonth = type('string')
@@ -86,9 +93,14 @@ export const NHLDate = type('Date | string')
       'a valid date, either as a string (formatted as YYYY-MM-DD) or a Date object',
    );
 
+/** Whether a season that has begun, or is current, starts in `year` */
+function isSeasonStartYear(year: number): boolean {
+   return isIntegerBetween(year, NHL.START_YEAR, NHL.CURRENT.YEAR - 1);
+}
+
 export const Season = numeric((v) => {
    const year = Math.trunc(v / 10000);
-   return Year.allows(year) && year + 1 === v % 10000;
+   return isSeasonStartYear(year) && year + 1 === v % 10000;
 })
    .pipe((v) => v.toString())
    .describe(`a valid NHL season, e.g. ${NHL.CURRENT.SEASON}`);
@@ -160,7 +172,7 @@ export const GameTypeCode = type('1|2|3|4|19').describe(
 );
 
 const parseGameIdParts = type({
-   year: Year,
+   year: numeric(isSeasonStartYear),
    gameType: GameType,
    gameNumber: GameNumber,
 });
@@ -334,8 +346,12 @@ export const top10Params = BaseParams.merge({
    strength: withDefault(SkatersStrength, 'ALL'),
 });
 
+// The draft is in late June, so the latest one held is in the year the current
+// season started. The API has no picks for a later draft.
 export const DraftParams = type({
-   year: Year.or('undefined').pipe((v) => v ?? NHL.CURRENT.YEAR),
+   year: Year.or('undefined').pipe(
+      (v) => v ?? Number(getCurrentSeason().slice(0, 4)),
+   ),
    round: DraftRound.or('undefined').optional(),
 });
 
@@ -361,7 +377,7 @@ export const SeriesAndSeasonParams = type({
 
 export const SeriesParams = type({
    seriesLetter: SeriesLetter,
-   year: Year.or('undefined').pipe((v) => v ?? NHL.CURRENT.YEAR),
+   year: Year.or('undefined').pipe((v) => v ?? Number(getCurrentNHLYear())),
 });
 
 export const ScheduleParams = type({

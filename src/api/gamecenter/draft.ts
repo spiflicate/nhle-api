@@ -5,7 +5,11 @@
 
 import { nhlClient } from '#/client/index.ts';
 import type { APIResult } from '#/client/types.ts';
-import { type NHLError, ValidationError } from '#/errors/index.ts';
+import {
+   type NHLError,
+   NotFoundError,
+   ValidationError,
+} from '#/errors/index.ts';
 import type {
    DraftPicks,
    DraftRankings,
@@ -24,7 +28,8 @@ import { draftPaths as p } from './paths.ts';
 
 /**
  * Get draft picks for a specific year and round, or all picks for a year
- * @param year - The draft year (defaults to current year if not provided)
+ * @param year - The draft year. Defaults to the latest draft: the year the
+ * current season started in
  * @param round - The draft round (1-7). If omitted, returns the first round picks for the year
  * @returns Promise resolving to draft picks for the specified year and round
  * @example
@@ -71,7 +76,8 @@ export async function tracker(): Promise<APIResult<DraftTracker>> {
 }
 /**
  * Access draft rankings by category (skaters/goalies, NA/International)
- * @param year - The draft year (defaults to current year if not provided)
+ * @param year - The draft year. Defaults to the current calendar year, or the
+ * year before if the API has no rankings for it yet
  * @returns Object with methods to get rankings by category
  * @example
  * ```ts
@@ -107,8 +113,19 @@ export function rankings(year?: Year): {
             }),
          };
       }
-      const path = resolvePath(p.draftRankings, { year: parsedYear, type });
-      return nhlClient.get(path);
+      const forYear = (y: number): Promise<APIResult<DraftRankings>> =>
+         nhlClient.get(resolvePath(p.draftRankings, { year: y, type }));
+      const result = await forYear(parsedYear);
+      // A year's rankings aren't available from its first day: on 2026-12-23
+      // the API still answered 404 for 2027
+      if (
+         year === undefined &&
+         !result.success &&
+         result.error instanceof NotFoundError
+      ) {
+         return forYear(parsedYear - 1);
+      }
+      return result;
    };
 
    return {

@@ -46,6 +46,12 @@ describe('Edge-Adv Teams Module', () => {
       );
    });
 
+   test.each([59, 68] as const)('stats accepts Utah ID %i', async (id) => {
+      const result = await teams.stats(id, 20252026);
+      expect(result.success).toBeTrue();
+      expect(mockCalls[0]).toEndWith(`edge/team-detail/${id}/20252026/2`);
+   });
+
    test('compare should default to REG game type', async () => {
       const result = await teams.compare(
          testData.teamId,

@@ -315,7 +315,7 @@ const team = normalizeAbbrev('TB'); // 'TBL'
 const path = resolvePath('/teams/{team}', { team }); // '/teams/TBL'
 ```
 
-It exports the `NHL` constants, date helpers, `normalizeAbbrev`, `resolvePath`, the Cayenne query builder, team branding (colors, including historical ones) and logo URL helpers.
+It exports the `NHL` constants, date helpers, `normalizeAbbrev`, `resolvePath`, the Cayenne query builder, team branding (colors, including historical ones) and logo URL helpers. Only CGY and WSH have a secondary logo; `getTeamLogoUrl` throws a `RangeError` if you ask for another team's.
 
 ## Docs
 

@@ -16,7 +16,7 @@ import * as misc from '#/api/gamecenter/misc.ts';
 import * as score from '#/api/gamecenter/score.ts';
 import * as team from '#/api/gamecenter/team.ts';
 import { NHL } from '#/constants/index.ts';
-import { getCurrentNHLDate } from '#/utils/date.ts';
+import { getCurrentNHLDate, getCurrentSeason } from '#/utils/date.ts';
 import {
    BulkMetaParams,
    DraftParams,
@@ -33,8 +33,10 @@ import {
    PlayoffRound,
    ScheduleParams,
    Season,
+   SeriesParams,
    TeamAbbrev,
    TeamAndSeasonParams,
+   TeamId,
    Year,
 } from '#/utils/schemas.ts';
 import { expectSuccess, expectValidationError } from './helpers.ts';
@@ -495,5 +497,99 @@ describe('functions that take a date, a month or a year', () => {
       expectSuccess(await call(2024));
       expect(urls).toHaveLength(2);
       for (const url of urls) expect(url).toContain('2024');
+   });
+});
+
+describe('the season range follows the current season', () => {
+   afterEach(() => {
+      setSystemTime();
+   });
+
+   /** 2026-27 season, after the new year */
+   const JANUARY_2027 = new Date('2027-01-15T20:00:00Z');
+   /** Midnight Pacific on July 1, when 2027-28 begins */
+   const ROLLOVER_2027 = new Date('2027-07-01T07:00:00Z');
+
+   // These constants are built when the module loads, so they are checked
+   // against the real clock and not a fake one.
+   test('SeasonsArray runs from 1917-18 to the current season', () => {
+      const current = Number(getCurrentSeason());
+      const lastStart = Math.trunc(current / 10000);
+      const expected: number[] = [];
+      for (let year = 1917; year <= lastStart; year++) {
+         if (year !== 2004) expected.push(year * 10000 + year + 1);
+      }
+
+      expect<readonly number[]>(NHL.SeasonsArray).toEqual(expected);
+      expect<readonly number[]>(NHL.SeasonsArray).toContain(20262027);
+      expect<readonly number[]>(NHL.SeasonsArray).not.toContain(20042005);
+      expect(NHL.START_SEASON).toBe(19171918);
+      expect(NHL.END_SEASON).toBe(current);
+      expect(NHL.SEASON_RANGE).toEqual({ START: 19171918, END: current });
+      expect(NHL.START_YEAR).toBe(1917);
+      expect(NHL.END_YEAR).toBe(lastStart + 1);
+      expect(NHL.YEAR_RANGE).toEqual({ START: 1917, END: lastStart + 1 });
+   });
+
+   test('CURRENT is read from the clock each time', () => {
+      setSystemTime(JANUARY_2027);
+      expect({ ...NHL.CURRENT }).toEqual({ SEASON: 20262027, YEAR: 2027 });
+      setSystemTime(ROLLOVER_2027);
+      expect({ ...NHL.CURRENT }).toEqual({ SEASON: 20272028, YEAR: 2028 });
+   });
+
+   test('years and seasons are bounded when they are validated', () => {
+      setSystemTime(new Date(ROLLOVER_2027.getTime() - 1000));
+      expect(Year(2027)).toBe(2027);
+      expect(isParseError(Year(2028))).toBeTrue();
+      expect(Season(20262027)).toBe('20262027');
+      expect(isParseError(Season(20272028))).toBeTrue();
+      expect(GameId(2026020001)).toBe(2026020001);
+      expect(isParseError(GameId(2027020001))).toBeTrue();
+
+      setSystemTime(ROLLOVER_2027);
+      expect(Year(2028)).toBe(2028);
+      expect(isParseError(Year(2029))).toBeTrue();
+      expect(Season(20272028)).toBe('20272028');
+      expect(isParseError(Season(20282029))).toBeTrue();
+      expect(GameId(2027020001)).toBe(2027020001);
+      expect(isParseError(GameId(2028020001))).toBeTrue();
+   });
+
+   test.each([
+      [JANUARY_2027, 2026, 2027, '20262027'],
+      [ROLLOVER_2027, 2027, 2027, '20272028'],
+   ])('default years and season at %p', (now, draft, playoff, season) => {
+      setSystemTime(now);
+
+      expect(DraftParams.assert({ year: undefined }).year).toBe(draft);
+      expect(
+         SeriesParams.assert({ seriesLetter: 'A', year: undefined }).year,
+      ).toBe(playoff);
+      expect(
+         `${TeamAndSeasonParams.assert({ team: 'TOR', season: undefined }).season}`,
+      ).toBe(season);
+   });
+});
+
+describe('Utah has an ID for each of its names', () => {
+   test('the enums give the Mammoth 68 and the Hockey Club 59', () => {
+      expect(NHL.TeamsEnum.UTA).toBe(68);
+      expect(NHL.TeamsReverseEnum[68]).toBe('UTA');
+      expect(NHL.InactiveTeamsEnum.UTA).toBe(59);
+      expect(NHL.InactiveTeamsReverseEnum[59]).toBe('UTA');
+      expect(NHL.TEAM_ID_RANGE.MAX).toBe(68);
+   });
+
+   test('both IDs and the shared code are valid', () => {
+      const ids: [
+         59 extends typeof TeamId.inferIn ? true : false,
+         68 extends typeof TeamId.inferIn ? true : false,
+         'UTA' extends typeof TeamAbbrev.infer ? true : false,
+      ] = [true, true, true];
+      expect(ids).not.toContain(false);
+      expect(TeamId(68)).toBe(68);
+      expect(TeamId(59)).toBe(59);
+      expect(TeamAbbrev('uta')).toBe('UTA');
    });
 });

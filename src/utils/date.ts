@@ -82,6 +82,11 @@ export const getYear = (date: Date): string =>
  * @returns The current year formatted as `YYYY`.
  */
 export const getCurrentNHLYear = (): string => getYear(new Date());
+
+/** Season label for a calendar month. A new season starts in July. */
+const seasonOf = (year: number, month: number): string =>
+   month < 7 ? `${year - 1}${year}` : `${year}${year + 1}`;
+
 /**
  * Returns the NHL season label associated with a date as `yyyyYYYY` (for
  * example, `20232024`). The season label starts on July 1: dates from
@@ -89,12 +94,29 @@ export const getCurrentNHLYear = (): string => getYear(new Date());
  * calendar year, while dates from July through December belong to the season
  * starting in the current calendar year.
  *
- * The month is resolved in {@link NHL_TIMEZONE}.
- * @param date - A valid `Date` or a date string accepted by the `Date` constructor.
+ * A `'YYYY-MM-DD'` or `'YYYY-MM'` string is a chosen calendar day or month
+ * and is used as written: `'2024-07-01'` is in `'20242025'`. A `Date`, or a
+ * string with a time, is a moment, and its month is resolved in
+ * {@link NHL_TIMEZONE}.
+ * @param date - A `'YYYY-MM-DD'` or `'YYYY-MM'` string, a valid `Date`, or
+ * another date string accepted by the `Date` constructor.
  * @returns The season formatted as `yyyyYYYY`.
- * @throws RangeError If the date is invalid.
+ * @throws RangeError If the date is invalid, including a day or month that
+ * does not exist, such as `'2024-02-31'`.
  */
 export const getSeason = (date: string | Date): string => {
+   if (typeof date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(date)) {
+      const day = date.length === 7 ? `${date}-01` : date;
+      const parsed = new Date(`${day}T00:00:00Z`);
+      // `Date` rolls 31 February over into March, so compare what it read
+      if (
+         Number.isNaN(parsed.getTime()) ||
+         !parsed.toISOString().startsWith(day)
+      ) {
+         throw new RangeError(`Invalid date: ${date}`);
+      }
+      return seasonOf(Number(day.slice(0, 4)), Number(day.slice(5, 7)));
+   }
    const format = new Intl.DateTimeFormat('en-CA', {
       timeZone: NHL_TIMEZONE,
       year: 'numeric',
@@ -105,10 +127,7 @@ export const getSeason = (date: string | Date): string => {
    if (!year) {
       throw new Error('Invalid date provided, could not extract year');
    }
-   if (month && parseInt(month, 10) < 7) {
-      return `${parseInt(year, 10) - 1}${year}`;
-   }
-   return `${year}${parseInt(year, 10) + 1}`;
+   return seasonOf(parseInt(year, 10), Number(month));
 };
 /**
  * Returns the current NHL season as `yyyyYYYY` in {@link NHL_TIMEZONE}.
