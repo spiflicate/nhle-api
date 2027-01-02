@@ -354,13 +354,22 @@ describe('HTML playing roster parsing', () => {
       expect(parseError(html)).toContain('Roster row has 2 cells');
    });
 
-   it('fails when the captain marker and the style disagree', () => {
+   it('warns when the captain marker and the style disagree', () => {
       const html = replaced(
          MODERN,
          'LEON DRAISAITL  (A)',
          'LEON DRAISAITL',
       );
-      expect(parseError(html)).toContain('Captain marker and style');
+      const report = parsed(html);
+      expect(report.warnings).toEqual([
+         'Captain marker and style disagree for LEON DRAISAITL',
+      ]);
+      // The printed marker counts, not the style
+      expect(
+         report.awayTeam.players.find((p) => p.name === 'LEON DRAISAITL')
+            ?.captaincy,
+      ).toBeNull();
+      expect(parsed().warnings).toEqual([]);
    });
 
    it('fails on an unknown style', () => {

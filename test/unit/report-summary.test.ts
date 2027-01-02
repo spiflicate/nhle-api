@@ -312,6 +312,26 @@ describe('Game Summary parser', () => {
             'Game Summary report is not for game 2026020180',
          );
    });
+   it('warns about an attendance it cannot read', () => {
+      const summary = parsed(
+         FIXTURE.replace('Attendance 18,117', 'Attendance 18,1x7'),
+      );
+      expect(summary.attendance).toBeNull();
+      expect(summary.warnings).toHaveLength(1);
+      expect(summary.warnings[0]).toContain('Unreadable attendance');
+   });
+   it('passes on a warning about the times', () => {
+      const html = FIXTURE.replaceAll('CDT', 'XYZ');
+      const summary = parsed(html);
+      expect(summary.times.start).toEqual({
+         local: '2:16',
+         zone: 'XYZ',
+         utc: null,
+      });
+      expect(summary.times).not.toHaveProperty('warnings');
+      expect(summary.warnings[0]).toContain("Unknown time zone 'XYZ'");
+      expect(summary.goals).toHaveLength(5);
+   });
    it('handles missing attendance and unset start/end times', () => {
       const summary = parsed(
          FIXTURE.replace(
@@ -378,7 +398,10 @@ describe('reports.gameSummary', () => {
       const times = await gameTimes(GAME, { scheduledStart: START });
       expect(summary.success).toBeTrue();
       if (summary.success)
-         expect(times).toEqual({ success: true, data: summary.data.times });
+         expect(times).toEqual({
+            success: true,
+            data: { ...summary.data.times, warnings: [] },
+         });
       expect(calls).toHaveLength(2);
       expect(calls.every((url) => url.includes('GS020180.HTM'))).toBeTrue();
    });

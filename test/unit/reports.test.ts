@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { gameTimes, REPORT_CODES, url } from '#/api/reports/index.ts';
-import { type GameTimes, parseGameTimes } from '#/api/reports/parse.ts';
+import {
+   type GameTimesReport,
+   parseGameTimes,
+} from '#/api/reports/parse.ts';
 import { config } from '#/config/index.ts';
 import {
    NotFoundError,
@@ -16,7 +19,7 @@ const FIXTURE = readFileSync(
 );
 
 /** Parse a report expected to succeed */
-function parsed(html: string): GameTimes {
+function parsed(html: string): GameTimesReport {
    const result = parseGameTimes(html);
    if (!result.success) throw result.error;
    return result.data;
@@ -52,6 +55,7 @@ describe('parseGameTimes', () => {
          date: '2026-10-25',
          start: { local: '2:16', zone: 'CDT', utc: '2026-10-25T19:16:00Z' },
          end: { local: '4:48', zone: 'CDT', utc: '2026-10-25T21:48:00Z' },
+         warnings: [],
       });
    });
 
@@ -175,17 +179,55 @@ describe('parseGameTimes', () => {
    });
 
    it.each([
-      ['an unknown zone', 'Start 7:15 JST; End 9:50 JST', "'JST'"],
-      ['an unknown end zone', 'Start 7:15 EDT; End 9:50 ET', "'ET'"],
-      ['no zone', 'Start 7:15; End', '(none)'],
-   ])('fails on %s', (_, line, zone) => {
+      {
+         name: 'an unknown zone',
+         line: 'Start 7:15 JST; End 9:50 JST',
+         start: { local: '7:15', zone: 'JST', utc: null },
+         end: { local: '9:50', zone: 'JST', utc: null },
+         warnings: [
+            "Unknown time zone 'JST' in 'Start 7:15 JST'",
+            "Unknown time zone 'JST' in 'End 9:50 JST'",
+         ],
+      },
+      {
+         name: 'an unknown end zone',
+         line: 'Start 7:15 EST; End 9:50 ET',
+         start: { local: '7:15', zone: 'EST', utc: '2027-03-07T00:15:00Z' },
+         end: { local: '9:50', zone: 'ET', utc: null },
+         warnings: ["Unknown time zone 'ET' in 'End 9:50 ET'"],
+      },
+      {
+         // The end is am or pm relative to the start, so it has no UTC either
+         name: 'an unknown start zone',
+         line: 'Start 7:15 ET; End 9:50 EST',
+         start: { local: '7:15', zone: 'ET', utc: null },
+         end: { local: '9:50', zone: 'EST', utc: null },
+         warnings: ["Unknown time zone 'ET' in 'Start 7:15 ET'"],
+      },
+      {
+         name: 'no zone',
+         line: 'Start 7:15; End',
+         start: { local: '7:15', zone: '', utc: null },
+         end: null,
+         warnings: ["Unknown time zone (none) in 'Start 7:15'"],
+      },
+   ])('warns about $name and keeps the printed time', (c) => {
+      expect(parsed(summary('Saturday, March 6, 2027', c.line))).toEqual({
+         date: '2027-03-06',
+         start: c.start,
+         end: c.end,
+         warnings: [...c.warnings],
+      });
+   });
+
+   it('reads the header of 2026020382, a Winnipeg game in MBT (-05:00)', () => {
       const result = parseGameTimes(
-         summary('Saturday, March 6, 2027', line),
+         summary('Monday, November 23, 2026', 'Start 7:42 MBT; End'),
+         new Date('2026-11-24T00:30:00Z'),
       );
-      expect(result.success).toBeFalse();
-      if (result.success) return;
-      expect(result.error).toBeInstanceOf(ParseError);
-      expect(result.error.message).toContain(`Unknown time zone ${zone}`);
+      if (!result.success) throw result.error;
+      expect(result.data.start?.utc).toBe('2026-11-24T00:42:00Z');
+      expect(result.data.warnings).toEqual([]);
    });
 
    it('gives a null end while the game is in progress', () => {
@@ -200,7 +242,12 @@ describe('parseGameTimes', () => {
       const times = parsed(
          summary('Sunday, October 25, 2026', 'Start ; End'),
       );
-      expect(times).toEqual({ date: '2026-10-25', start: null, end: null });
+      expect(times).toEqual({
+         date: '2026-10-25',
+         start: null,
+         end: null,
+         warnings: [],
+      });
    });
 
    it('picks am or pm from the scheduled start', () => {
@@ -228,16 +275,22 @@ describe('parseGameTimes', () => {
       );
    });
 
-   it('fails when neither reading is near the scheduled start', () => {
+   it('warns when neither reading is near the scheduled start', () => {
       const result = parseGameTimes(
          FIXTURE,
          new Date('2026-10-25T12:00:00Z'),
       );
-      expect(result.success).toBeFalse();
-      if (!result.success)
-         expect(result.error.message).toContain(
-            'scheduled start 2026-10-25T12:00:00Z',
-         );
+      if (!result.success) throw result.error;
+      expect(result.data.start).toEqual({
+         local: '2:16',
+         zone: 'CDT',
+         utc: null,
+      });
+      expect(result.data.end?.utc).toBeNull();
+      expect(result.data.warnings).toHaveLength(1);
+      expect(result.data.warnings[0]).toContain(
+         'scheduled start 2026-10-25T12:00:00Z',
+      );
    });
 
    it('fails on an end without a start', () => {
@@ -256,7 +309,7 @@ describe('parseGameTimes', () => {
 
 describe('parseGameTimes on reports saved during games', () => {
    /** A report saved on 2026-10-26/27 while the game was being played */
-   function live(name: string, scheduledStart: string): GameTimes {
+   function live(name: string, scheduledStart: string): GameTimesReport {
       const html = readFileSync(
          new URL(`../fixtures/reports/${name}.HTM`, import.meta.url),
          'utf8',
@@ -275,6 +328,7 @@ describe('parseGameTimes on reports saved during games', () => {
          date: '2026-10-26',
          start: null,
          end: null,
+         warnings: [],
       });
    });
 
@@ -283,6 +337,7 @@ describe('parseGameTimes on reports saved during games', () => {
          date: '2026-10-26',
          start: { local: '7:10', zone: 'EDT', utc: '2026-10-26T23:10:00Z' },
          end: null,
+         warnings: [],
       });
    });
 
@@ -298,6 +353,7 @@ describe('parseGameTimes on reports saved during games', () => {
          date: '2026-10-26',
          start: { local: '7:38', zone: 'MDT', utc: '2026-10-27T01:38:00Z' },
          end: null,
+         warnings: [],
       });
    });
 });
@@ -366,20 +422,16 @@ describe('reports.gameTimes', () => {
       expect(result.data.end?.utc).toBe('2026-02-17T05:40:00Z');
    });
 
-   it('fails when the start is far from the scheduled time', async () => {
+   it('warns when the start is far from the scheduled time', async () => {
       respond({ body: FIXTURE });
 
       const result = await gameTimes(2026020180, {
          scheduledStart: '2026-10-25T13:00:00Z',
       });
 
-      expect(result.success).toBeFalse();
-      if (result.success) return;
-      expect(result.error).toBeInstanceOf(ParseError);
-      expect(result.error.message).toContain('neither am nor pm');
-      expect(result.error.context.endpoint).toBe(
-         'https://www.nhl.com/scores/htmlreports/20262027/GS020180.HTM',
-      );
+      if (!result.success) throw result.error;
+      expect(result.data.start?.utc).toBeNull();
+      expect(result.data.warnings.join()).toContain('neither am nor pm');
    });
 
    it('returns a ValidationError for an invalid scheduledStart', async () => {

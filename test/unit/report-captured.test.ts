@@ -578,7 +578,12 @@ describe('reports on captured responses', () => {
       serve('GS020198-02-published.HTM');
       expect(await gameTimes(2026020198)).toEqual({
          success: true,
-         data: { date: '2026-10-27', start: null, end: null },
+         data: {
+            date: '2026-10-27',
+            start: null,
+            end: null,
+            warnings: [],
+         },
       });
    });
 });

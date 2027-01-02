@@ -4,9 +4,13 @@
  * the arithmetic used to cross-check them.
  */
 import { ParseError } from '#/errors/index.ts';
-import { consistent } from './warnings.ts';
+import { consistent, inconsistent } from './warnings.ts';
 
-/** Faceoffs won, lost and taken. `lost` is derived: `total - won`. A blank cell in the report is all zeros. */
+/**
+ * Faceoffs won, lost and taken. `lost` is derived: `total - won`, or 0 when
+ * the report prints more won than taken (with a warning). A blank cell in the
+ * report is all zeros.
+ */
 export interface FaceoffRecord {
    won: number;
    lost: number;
@@ -27,9 +31,8 @@ const none = (): FaceoffRecord => ({ won: 0, lost: 0, total: 0 });
 
 /**
  * A printed faceoff cell, blank for none. `format` captures won, total and
- * percent (FS prints `9-19/47%`, FC `9-19 / 47%`). More won than taken
- * can't be represented and is a ParseError; a percentage that doesn't match
- * the counts is a warning.
+ * percent (FS prints `9-19/47%`, FC `9-19 / 47%`). More won than taken, or a
+ * percentage that doesn't match the counts, is a warning.
  */
 export function faceoffRecord(
    text: string | undefined,
@@ -41,13 +44,16 @@ export function faceoffRecord(
    const won = Number(match?.[1]);
    const total = Number(match?.[2]);
    const percent = Number(match?.[3]);
-   if (!match || total < 1 || won > total || percent > 100)
+   if (!match)
       throw new ParseError(`Invalid faceoff figure "${text}" in ${where}`);
-   consistent(
-      percent === Math.round((100 * won) / total),
-      `Percentage ${percent}% doesn't match ${won}-${total} in ${where}`,
-   );
-   return { won, lost: total - won, total };
+   if (won > total)
+      inconsistent(`More won than taken: "${text}" in ${where}`);
+   else
+      consistent(
+         percent === (total ? Math.round((100 * won) / total) : 0),
+         `Percentage ${percent}% doesn't match ${won}-${total} in ${where}`,
+      );
+   return { won, lost: Math.max(0, total - won), total };
 }
 
 /** The four printed cells Off., Def., Neu. and TOT; the zones must add up to TOT. */

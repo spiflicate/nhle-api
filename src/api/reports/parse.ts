@@ -6,15 +6,20 @@
 
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
+import type { ReportWarnings } from './warnings.ts';
 
 /** A recorded start or end time from the Game Summary header */
 export interface ReportTime {
    /** Local time as printed, 12-hour without am/pm, e.g. '2:16' */
    local: string;
-   /** Zone abbreviation as printed, e.g. 'CDT' */
+   /** Zone abbreviation as printed, e.g. 'CDT'; empty when none is printed */
    zone: string;
-   /** The time in UTC, e.g. '2026-10-25T19:16:00Z' */
-   utc: string;
+   /**
+    * The time in UTC, e.g. '2026-10-25T19:16:00Z'. Null when it can't be
+    * worked out: an unknown zone, or a start that isn't near the scheduled
+    * one. A warning says which.
+    */
+   utc: string | null;
 }
 
 /** When a game actually started and ended, from its Game Summary report */
@@ -27,15 +32,19 @@ export interface GameTimes {
    end: ReportTime | null;
 }
 
+/** The times, with a warning for each one that has no UTC time */
+export interface GameTimesReport extends GameTimes, ReportWarnings {}
+
 /**
  * UTC offsets in hours of the zone abbreviations the reports print:
  * North American venues, plus Global Series games in Europe, which print
- * local time too. Any other abbreviation fails the parse rather than
- * risk a wrong UTC time.
+ * local time too. A time in any other zone has no UTC time, rather than
+ * a wrong one.
  *
- * `PCT` and `ABT` are what Vancouver and Edmonton/Calgary reports print
- * from November 1, 2026: the daylight-time offsets kept through the
- * winter, so they match the API's `venueUTCOffset` (-07:00 and -06:00).
+ * `PCT`, `ABT` and `MBT` are what Vancouver, Edmonton/Calgary and Winnipeg
+ * reports print from November 1, 2026: the daylight-time offsets kept
+ * through the winter, so they match the API's `venueUTCOffset` (-07:00,
+ * -06:00 and -05:00).
  * `BST` is London 2007 (2007020001); no report has printed `GMT` yet.
  */
 export const ZONE_OFFSETS: Readonly<Record<string, number>> = {
@@ -49,6 +58,7 @@ export const ZONE_OFFSETS: Readonly<Record<string, number>> = {
    PDT: -7,
    PCT: -7,
    ABT: -6,
+   MBT: -5,
    CET: 1,
    CEST: 2,
    EET: 2,
@@ -75,7 +85,7 @@ const MONTHS = [
 const DATE_RE = new RegExp(
    `(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,\\s+(${MONTHS.join('|')})\\s+(\\d{1,2}),\\s+(\\d{4})`,
 );
-// The zone is optional here so that a missing one fails the parse
+// The zone is optional here so that a missing one gives a warning
 // instead of reading as "not started"
 const TIME_RE = (label: string) =>
    new RegExp(`\\b${label}\\s+(\\d{1,2}):(\\d{2})(?:\\s+([A-Za-z]+))?`);
@@ -92,25 +102,26 @@ export const START_WINDOW = { before: 60, after: 6 * 60 } as const;
  * The report prints 12-hour times without am/pm:
  * - with `scheduledStart`, the start is whichever reading falls between
  *   {@link START_WINDOW} `before` minutes before and `after` minutes
- *   after it; when neither does, the parse fails;
+ *   after it; when neither does, the times have no UTC time;
  * - without it, a start at 10:xx or 11:xx is morning, 12:xx is noon and
  *   1:xx to 9:xx is afternoon or evening, since NHL games start between
  *   late morning and night local time;
  * - the end is the first time after the start that matches the printed
  *   value, so an end before the start falls on the next day.
  *
- * Zone abbreviations not in {@link ZONE_OFFSETS} fail the parse.
+ * A time in a zone not in {@link ZONE_OFFSETS} has no UTC time either. Each
+ * time without one is returned as printed, with a warning.
  *
  * @param html - The report page
  * @param scheduledStart - The scheduled start in UTC, e.g. a game's
  * `startTimeUTC`, used to tell morning from evening
  * @returns The times, or a ParseError when the page has no game date or
- * a time can't be read or converted to UTC
+ * an end without a start
  */
 export function parseGameTimes(
    html: string,
    scheduledStart?: Date,
-): APIResult<GameTimes> {
+): APIResult<GameTimesReport> {
    const text = html.replace(/&nbsp;|\u00a0/g, ' ');
    const dateMatch = DATE_RE.exec(text);
    if (!dateMatch) return failure('No game date found in the Game Summary');
@@ -119,45 +130,43 @@ export function parseGameTimes(
 
    const start = TIME_RE('Start').exec(text);
    const end = TIME_RE('End').exec(text);
-   for (const match of [start, end]) {
-      const zone = match?.[3];
-      if (match && (zone === undefined || !(zone in ZONE_OFFSETS))) {
-         return failure(
-            `Unknown time zone ${zone === undefined ? '(none)' : `'${zone}'`} in '${match[0].trim()}'`,
-         );
-      }
-   }
    if (end && !start) return failure(`'${end[0].trim()}' without a start`);
+
+   const warnings: string[] = [];
+   const knownZone = (match: RegExpExecArray): boolean => {
+      const zone = match[3];
+      if (zone !== undefined && Object.hasOwn(ZONE_OFFSETS, zone))
+         return true;
+      warnings.push(
+         `Unknown time zone ${zone === undefined ? '(none)' : `'${zone}'`} in '${match[0].trim()}'`,
+      );
+      return false;
+   };
 
    // Minutes after local midnight of the game date
    let startMinutes: number | null = null;
-   if (start) {
-      if (scheduledStart) {
-         startMinutes = scheduledToMinutes(start, date, scheduledStart);
-         if (startMinutes === null) {
-            return failure(
-               `'${start[0].trim()}' is neither am nor pm within ${START_WINDOW.before} minutes before to ${START_WINDOW.after} minutes after the scheduled start ${isoMinutes(scheduledStart.getTime())}`,
-            );
-         }
-      } else {
-         startMinutes = startToMinutes(start);
-      }
+   if (start && knownZone(start)) {
+      startMinutes = scheduledStart
+         ? scheduledToMinutes(start, date, scheduledStart)
+         : startToMinutes(start);
+      if (scheduledStart && startMinutes === null)
+         warnings.push(
+            `'${start[0].trim()}' is neither am nor pm within ${START_WINDOW.before} minutes before to ${START_WINDOW.after} minutes after the scheduled start ${isoMinutes(scheduledStart.getTime())}`,
+         );
    }
+   // The end is only am or pm relative to the start
    const endMinutes =
-      end && startMinutes !== null ? endToMinutes(end, startMinutes) : null;
+      end && knownZone(end) && startMinutes !== null
+         ? endToMinutes(end, startMinutes)
+         : null;
 
    return {
       success: true,
       data: {
          date,
-         start:
-            start && startMinutes !== null
-               ? toReportTime(start, date, startMinutes)
-               : null,
-         end:
-            end && endMinutes !== null
-               ? toReportTime(end, date, endMinutes)
-               : null,
+         start: start && toReportTime(start, date, startMinutes),
+         end: end && toReportTime(end, date, endMinutes),
+         warnings,
       },
    };
 }
@@ -200,13 +209,13 @@ function endToMinutes(match: RegExpExecArray, after: number): number {
 function toReportTime(
    match: RegExpExecArray,
    date: string,
-   minutes: number,
+   minutes: number | null,
 ): ReportTime {
    const [, hour = '', minute = '', zone = ''] = match;
    return {
       local: `${Number(hour)}:${minute}`,
       zone,
-      utc: isoMinutes(utcMs(date, minutes, zone)),
+      utc: minutes === null ? null : isoMinutes(utcMs(date, minutes, zone)),
    };
 }
 

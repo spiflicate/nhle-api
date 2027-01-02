@@ -206,7 +206,7 @@ function buildEvents(game: Game): {
          push(plByKey, {
             kind,
             period: event.period,
-            time: event.elapsed,
+            time: event.elapsed ?? '',
             team: away ? awayId : homeId,
             json: null,
             pl: plSit(event, away),

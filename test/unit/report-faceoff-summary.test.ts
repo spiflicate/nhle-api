@@ -275,8 +275,15 @@ describe('HTML faceoff summary failures', () => {
       expect(parseError(edit(MODERN, '3-11/27%', '3 of 11'))).toContain(
          'Invalid faceoff figure',
       );
-      expect(parseError(edit(MODERN, '3-11/27%', '12-11/100%'))).toContain(
-         'Invalid faceoff figure',
+   });
+
+   it('warns about more faceoffs won than taken, as printed', () => {
+      const report = parsed(edit(MODERN, '3-11/27%', '12-11/109%'));
+      expect(report.warnings.join()).toContain(
+         'More won than taken: "12-11/109%"',
+      );
+      expect(JSON.stringify(report)).toContain(
+         '{"won":12,"lost":0,"total":11}',
       );
    });
 

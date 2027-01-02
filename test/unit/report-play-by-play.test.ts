@@ -237,13 +237,46 @@ describe('HTML play-by-play parsing', () => {
       expect(parseError(older)).toContain('Unsupported');
    });
 
-   it('fails on an unknown strength', () => {
+   it('warns about an unknown strength', () => {
       const html = MODERN.replace(
          '<td class="goal + bborder" align="center">SH</td>',
          '<td class="goal + bborder" align="center">XX</td>',
       );
       expect(html).not.toBe(MODERN);
-      expect(parseError(html)).toContain('Invalid strength XX');
+      const report = parsed(html);
+      expect(report.warnings).toHaveLength(1);
+      expect(report.warnings[0]).toContain('Invalid strength XX on event');
+      expect(report.total).toBe(parsed().total);
+   });
+
+   it('keeps an event with a corrupted clock, with a warning (#112)', () => {
+      // PL report of 2013020083, BUF @ NYI, saved 2027-01-01, trimmed to
+      // events 350-352. 351 is a stray second period end.
+      const report = parsed(
+         fixture('PL020083-2013-trimmed.HTM'),
+         JSON.parse(fixture('roster-2013020083.json')),
+      );
+      expect(report.warnings).toEqual([
+         'Invalid clock -16:0-1 on event 351',
+      ]);
+      expect(
+         report.events.map((e) => [e.eventNumber, e.elapsed, e.remaining]),
+      ).toEqual([
+         [350, '20:00', '00:00'],
+         [351, null, '20:00'],
+         [352, '00:00', '05:00'],
+      ]);
+   });
+
+   it('warns about a clock past 20 minutes and a missing clock', () => {
+      const late = parsed(MODERN.replace('20:00<br>0:00', '25:00<br>0:00'));
+      expect(late.warnings[0]).toContain('Invalid clock 25:00');
+      expect(late.events.some((e) => e.elapsed === '25:00')).toBeTrue();
+      const one = parsed(MODERN.replace('20:00<br>0:00', '20:00'));
+      expect(one.warnings[0]).toContain('Invalid time 20:00');
+      expect(
+         one.events.filter((e) => e.elapsed === null && !e.remaining),
+      ).toHaveLength(1);
    });
 
    it('fails on unexpected text in an on-ice cell', () => {

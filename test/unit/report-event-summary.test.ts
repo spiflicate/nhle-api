@@ -377,6 +377,24 @@ describe('HTML event summary errors', () => {
       );
    });
 
+   it('warns about impossible figures and returns them as printed', () => {
+      const shots = parsed(
+         change(MODERN, 'SHOTS SUMMARY', '>5-32<', '>33-32<'),
+      );
+      expect(shots.warnings.join()).toContain('More goals than shots');
+      expect(JSON.stringify(shots)).toContain('{"goals":33,"shots":32}');
+      const faceoffs = parsed(
+         change(MODERN, 'FACE-OFF SUMMARY', '>22-46/48%<', '>47-46/102%<'),
+      );
+      expect(faceoffs.warnings.join()).toContain('More won than taken');
+      expect(JSON.stringify(faceoffs)).toContain(
+         '{"won":47,"total":46,"pct":102}',
+      );
+      const percent = parsed(change(MODERN, 'MCDAVID', '>80<', '>180<'));
+      expect(percent.warnings.join()).toContain("Faceoff % doesn't match");
+      expect(player(percent, 'awayTeam', 97).faceoffPct).toBe(180);
+   });
+
    it('fails on an unmapped sweater number', () => {
       const roster: ShiftRoster = {
          ...MODERN_ROSTER,

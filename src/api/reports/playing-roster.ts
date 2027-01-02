@@ -32,10 +32,14 @@ import {
    checkRoster,
    isPosition,
    playerIdFor,
-   runParser,
    sweaterNumber,
 } from './parser.ts';
 import type { ShiftRoster } from './shifts.ts';
+import {
+   consistent,
+   type ReportWarnings,
+   runCheckedParser,
+} from './warnings.ts';
 
 /** `C` captain or `A` alternate captain, as printed after the name. */
 export type RosterCaptaincy = 'C' | 'A';
@@ -54,7 +58,10 @@ export interface RosterPlayer {
    name: string;
    /** In the starting lineup (printed in bold). */
    starter: boolean;
-   /** Captain or alternate captain; null for everyone else. */
+   /**
+    * Captain or alternate captain, from the marker after the name; null for
+    * everyone else.
+    */
    captaincy: RosterCaptaincy | null;
 }
 
@@ -95,7 +102,8 @@ export interface RosterTeam {
    headCoaches: string[];
 }
 
-export interface PlayingRosterReport {
+/** `warnings` lists the players whose captain marker and style disagree. */
+export interface PlayingRosterReport extends ReportWarnings {
    gameId: number;
    source: 'html';
    awayTeam: RosterTeam;
@@ -172,11 +180,10 @@ function printedPlayers(table: ReportNode): PrintedPlayer[] {
          }
          const captaincy = (match?.[2] ?? null) as RosterCaptaincy | null;
          const { bold, italic } = styles(row);
-         if (italic !== (captaincy !== null)) {
-            throw new ParseError(
-               `Captain marker and style disagree for ${name}`,
-            );
-         }
+         consistent(
+            italic === (captaincy !== null),
+            `Captain marker and style disagree for ${name}`,
+         );
          return {
             sweaterNumber: sweater,
             position,
@@ -305,7 +312,7 @@ export function parsePlayingRoster(
    html: string,
    roster: ShiftRoster,
 ): APIResult<PlayingRosterReport> {
-   return runParser('Playing Roster', (): PlayingRosterReport => {
+   return runCheckedParser('Playing Roster', () => {
       checkRoster(roster, gameId);
       const root = readReport(html, 'Playing Roster');
       if (!/<title>\s*Playing Roster\s*<\/title>/i.test(html))
@@ -360,7 +367,7 @@ export function parsePlayingRoster(
       }
       return {
          gameId,
-         source: 'html',
+         source: 'html' as const,
          awayTeam: team(
             roster.awayTeam.id,
             awayName,
