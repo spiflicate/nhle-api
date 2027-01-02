@@ -5,7 +5,8 @@
  * ======================================================================
  * Prefer the JSON APIs (`gc`, `stats`) for most things. Each function's
  * "Why use it" says what its report adds:
- * - Only here: data the JSON APIs don't have.
+ * - Only here: data the JSON APIs don't have. "Partly only here" when that is
+ *   true of some of the report; the note says which part.
  * - More accurate: the JSON has it too, but the report is more reliable.
  * - Completeness: the JSON APIs have the same data.
  * A report that hasn't been published yet returns 404.
@@ -655,12 +656,14 @@ export async function eventSummary(
  * and by player, split by period, strength and zone. Counts are returned as
  * won, lost and total; percentages can be derived.
  *
- * **Why use it: completeness** from 2009-10 on. The per-game rows
+ * **Why use it: completeness** from 2010-11 on. The per-game rows
  * (`isGame: true`) of the `faceoffwins` report of `stats.skaters.getStats`
  * have each player's faceoffs by strength and by zone, and the split by
  * period, or by strength and zone together, can be counted from the faceoffs
- * in `gc.game.playByPlay`. Before 2009-10 the JSON has only the split by
- * strength; the zones and periods are **only here**.
+ * in `gc.game.playByPlay`. Those events lack some faceoffs in 2009-10, so the
+ * splits counted from them are **more accurate** here for that season. Before
+ * 2009-10 the JSON has only the split by strength; the zones and periods are
+ * **only here**.
  *
  * Parsed mode also fetches the JSON play-by-play to join sweater numbers to
  * NHL player IDs, unless `playByPlay` is supplied. `raw: true` returns the

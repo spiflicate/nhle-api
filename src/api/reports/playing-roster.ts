@@ -11,9 +11,10 @@
  *
  * The JSON feeds already carry the scratches, coaches and officials
  * (right-rail `gameInfo`) and the dressed players (play-by-play
- * `rosterSpots`). What only this report has: the starting lineup, the
- * captain and alternate markers, and sweater numbers and positions for the
- * scratches (the right-rail lists them by name and ID only).
+ * `rosterSpots`). What only this report has: the captain and alternate
+ * markers, and sweater numbers and positions for the scratches (the
+ * right-rail lists them by name and ID only). The starting lineup can be
+ * worked out from the first shifts since 2009-10.
  */
 import type { APIResult } from '#/client/types.ts';
 import { ParseError } from '#/errors/index.ts';
